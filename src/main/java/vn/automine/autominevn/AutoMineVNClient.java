@@ -3,30 +3,38 @@ package vn.automine.autominevn;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Client controls and status display.
- *
- * MiningSession currently plans and tracks progress only. It intentionally
- * does not simulate movement, send repeated attack packets, or bypass server
- * protections. Real block actions will be connected only with explicit
- * in-world confirmation and safety checks.
+ * Area selection, session controls and guarded single-block mining.
+ * Mines only the current planned block when it is already within normal reach.
+ * It does not move the player, extend reach, or bypass server protections.
  */
 public final class AutoMineVNClient implements ClientModInitializer {
     private static final AreaSelection AREA = new AreaSelection();
     private static final MiningSession SESSION = new MiningSession();
     private static boolean pickupEnabled = true;
-    private static int hudTicker = 0;
+    private static int hudTicker;
+    private static int waitForServerTicks;
+    private static boolean startedBreaking;
+    private static BlockPos breakingPos;
+    private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
 
     @Override
     public void onInitializeClient() {
         KeyBinding.Category category =
             KeyBinding.Category.create(Identifier.of("autominevn", "controls"));
-
         KeyBinding selectB1 = KeyBindingHelper.registerKeyBinding(
             new KeyBinding("key.autominevn.select_b1", GLFW.GLFW_KEY_G, category));
         KeyBinding selectB2 = KeyBindingHelper.registerKeyBinding(
@@ -40,19 +48,18 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.world == null) return;
-
             while (selectB1.wasPressed()) {
+                resetBreaking(client);
                 AREA.setFirst(client.player.getBlockPos());
                 client.player.sendMessage(Text.literal("Auto MineVN: Đã chọn B1 tại "
                     + formatPos(AREA.first())), false);
             }
-
             while (selectB2.wasPressed()) {
+                resetBreaking(client);
                 AREA.setSecond(client.player.getBlockPos());
                 client.player.sendMessage(Text.literal("Auto MineVN: Đã chọn B2 tại "
                     + formatPos(AREA.second()) + " — " + AREA.blockCount() + " block"), false);
             }
-
             while (runPause.wasPressed()) {
                 if (!AREA.isComplete()) {
                     client.player.sendMessage(Text.literal("Hãy chọn B1 và B2 trước!"), false);
@@ -60,43 +67,127 @@ public final class AutoMineVNClient implements ClientModInitializer {
                         || SESSION.state() == MiningSession.State.STOPPED
                         || SESSION.state() == MiningSession.State.COMPLETED
                         || SESSION.state() == MiningSession.State.ERROR) {
+                    resetBreaking(client);
                     SESSION.start(AREA);
-                    client.player.sendMessage(Text.literal("Auto MineVN: " +
-                        SESSION.statusMessage() + " — kế hoạch " + SESSION.total() + " block"), false);
+                    client.player.sendMessage(Text.literal("Auto MineVN: "
+                        + SESSION.statusMessage() + " — kế hoạch " + SESSION.total() + " block"), false);
                 } else {
                     SESSION.togglePause();
+                    if (SESSION.state() != MiningSession.State.RUNNING) resetBreaking(client);
                     client.player.sendMessage(Text.literal("Auto MineVN: "
                         + SESSION.statusMessage()), false);
                 }
             }
-
             while (stop.wasPressed()) {
+                resetBreaking(client);
                 SESSION.stop();
                 client.player.sendMessage(Text.literal("Auto MineVN: Đã dừng"), false);
             }
-
             while (pickupToggle.wasPressed()) {
                 pickupEnabled = !pickupEnabled;
                 client.player.sendMessage(Text.literal("Thu nhặt vật phẩm: "
                     + (pickupEnabled ? "BẬT" : "TẮT")), false);
             }
 
+            if (SESSION.state() == MiningSession.State.RUNNING) tickMining(client);
             if (++hudTicker >= 10) {
                 hudTicker = 0;
                 if (SESSION.state() != MiningSession.State.IDLE) {
                     String target = SESSION.currentTarget() == null
                         ? "--" : formatPos(SESSION.currentTarget());
-                    client.player.sendMessage(Text.literal(
-                        "Auto MineVN | " + SESSION.progressPercent() + "% | "
-                        + SESSION.completed() + "/" + SESSION.total()
-                        + " | Đích: " + target + " | " + SESSION.statusMessage()
-                    ), true);
+                    client.player.sendMessage(Text.literal("Auto MineVN | "
+                        + SESSION.progressPercent() + "% | " + SESSION.completed() + "/"
+                        + SESSION.total() + " | Đích: " + target + " | "
+                        + SESSION.statusMessage()), true);
                 }
             }
         });
     }
 
-    private static String formatPos(net.minecraft.util.math.BlockPos pos) {
+    private static void tickMining(MinecraftClient client) {
+        if (client.interactionManager == null) return;
+        BlockPos target = SESSION.currentTarget();
+        if (target == null) {
+            resetBreaking(client);
+            return;
+        }
+        if (!AREA.contains(target)) {
+            resetBreaking(client);
+            SESSION.markCurrentFailed("Mục tiêu nằm ngoài vùng đã chọn");
+            return;
+        }
+
+        BlockState state = client.world.getBlockState(target);
+        if (state.isAir()) {
+            SESSION.markCurrentMined();
+            resetBreaking(client);
+            return;
+        }
+
+        BlockPos feetBlock = BlockPos.ofFloored(client.player.getX(),
+            client.player.getY() - 0.05, client.player.getZ());
+        if (target.equals(feetBlock)) {
+            resetBreaking(client);
+            SESSION.markCurrentFailed("Mục tiêu đang đỡ vị trí đứng");
+            return;
+        }
+
+        Vec3d center = Vec3d.ofCenter(target);
+        double reach = client.interactionManager.getReachDistance();
+        if (client.player.getEyePos().squaredDistanceTo(center) > reach * reach) {
+            resetBreaking(client);
+            SESSION.markCurrentFailed("Block ngoài tầm với — hãy di chuyển lại gần");
+            return;
+        }
+
+        Vec3d delta = center.subtract(client.player.getEyePos());
+        double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+        float yaw = (float)(MathHelper.atan2(delta.z, delta.x) * (180.0 / Math.PI)) - 90.0F;
+        float pitch = (float)(-(MathHelper.atan2(delta.y, horizontal) * (180.0 / Math.PI)));
+        client.player.setYaw(yaw);
+        client.player.setPitch(pitch);
+
+        HitResult hit = client.player.raycast(reach, 1.0F, false);
+        if (!(hit instanceof BlockHitResult blockHit)
+                || !blockHit.getBlockPos().equals(target)) {
+            resetBreaking(client);
+            SESSION.markCurrentFailed("Không ngắm trúng block mục tiêu");
+            return;
+        }
+
+        Direction side = blockHit.getSide();
+        if (!target.equals(breakingPos)) {
+            resetBreaking(client);
+            breakingPos = target.toImmutable();
+            startedBreaking = client.interactionManager.attackBlock(target, side);
+            waitForServerTicks = 0;
+            if (!startedBreaking) SESSION.markCurrentFailed("Thao tác đào bị từ chối");
+            return;
+        }
+
+        if (startedBreaking) {
+            client.interactionManager.updateBlockBreakingProgress(target, side);
+            waitForServerTicks++;
+            if (client.world.getBlockState(target).isAir()) {
+                SESSION.markCurrentMined();
+                resetBreaking(client);
+            } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
+                resetBreaking(client);
+                SESSION.markCurrentFailed("Chưa nhận xác nhận block từ máy chủ");
+            }
+        }
+    }
+
+    private static void resetBreaking(MinecraftClient client) {
+        if (client.interactionManager != null && startedBreaking) {
+            client.interactionManager.cancelBlockBreaking();
+        }
+        startedBreaking = false;
+        breakingPos = null;
+        waitForServerTicks = 0;
+    }
+
+    private static String formatPos(BlockPos pos) {
         return pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
     }
 }
