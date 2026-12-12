@@ -10,7 +10,9 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Hand;
 import net.minecraft.util.Hand;
+import net.minecraft.util.ActionResult;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;
 import net.minecraft.client.option.KeyBinding;
@@ -183,7 +185,18 @@ public final class AutoMineVNClient implements ClientModInitializer {
         });
     }
 
-    public static net.minecraft.client.gui.screen.Screen createConfigScreen(net.minecraft.client.gui.screen.Screen parent) {\n        MinecraftClient client = MinecraftClient.getInstance();\n        return new AutoMineVNMenuScreen(\n            () -> selectCorner(client, true),\n            () -> selectCorner(client, false),\n            () -> toggleMining(client),\n            () -> stopMining(client),\n            () -> togglePickup(client)\n        );\n    }\n\n    private static void selectCorner(MinecraftClient client, boolean first) {
+    public static net.minecraft.client.gui.screen.Screen createConfigScreen(net.minecraft.client.gui.screen.Screen parent) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return new AutoMineVNMenuScreen(
+            () -> selectCorner(client, true),
+            () -> selectCorner(client, false),
+            () -> toggleMining(client),
+            () -> stopMining(client),
+            () -> togglePickup(client)
+        );
+    }
+
+    private static void selectCorner(MinecraftClient client, boolean first) {
         if (client.player == null) return;
         resetBreaking(client);
         clearPendingPickup();
