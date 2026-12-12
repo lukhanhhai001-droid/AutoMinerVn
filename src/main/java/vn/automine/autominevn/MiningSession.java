@@ -14,8 +14,6 @@ public final class MiningSession {
         IDLE, RUNNING, PAUSED, STOPPED, COMPLETED, ERROR
     }
 
-    public static final int MAX_RETRIES = 3;
-
     private State state = State.IDLE;
     private AreaSelection area;
     private long total;
@@ -97,18 +95,16 @@ public final class MiningSession {
     }
 
     /**
-     * Records a failed attempt. Returns true while another retry is allowed.
-     * After the retry limit, the session pauses instead of looping forever.
+     * Records a transient failure without pausing the session. The client
+     * controller applies a cooldown before retrying, so temporary server lag,
+     * missed raycasts, or delayed block updates do not stop unattended mining.
+     * Safety-critical conditions are handled separately and may still pause.
      */
     public boolean markCurrentFailed(String reason) {
         if (state != State.RUNNING) return false;
         retriesForCurrent++;
-        if (retriesForCurrent >= MAX_RETRIES) {
-            state = State.PAUSED;
-            statusMessage = "Tạm dừng: " + (reason == null ? "Không thể đào block" : reason);
-            return false;
-        }
-        statusMessage = "Thử lại " + retriesForCurrent + "/" + MAX_RETRIES;
+        statusMessage = "Đang thử lại (" + retriesForCurrent + "): "
+            + (reason == null ? "Chưa đào được block" : reason);
         return true;
     }
 
