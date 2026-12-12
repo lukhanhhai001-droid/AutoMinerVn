@@ -29,6 +29,13 @@ public final class MiningMovementController {
             return Result.BLOCKED;
         }
 
+        // Do not steer while airborne: the tile route assumes grounded walking.
+        if (!client.player.isOnGround()) {
+            stop(client);
+            clear();
+            return Result.BLOCKED;
+        }
+
         BlockPos feet = client.player.getBlockPos();
         if (!area.contains(feet) || !area.contains(target)) {
             stop(client);
