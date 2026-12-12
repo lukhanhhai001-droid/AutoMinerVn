@@ -9,6 +9,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.PriorityQueue;
+import java.util.Comparator;
 import java.util.function.Predicate;
 import java.util.function.BiPredicate;
 
@@ -89,39 +91,58 @@ public final class SafePathPlanner {
         if (!isSafe.test(origin) || !isSafe.test(destination)) return Optional.empty();
         if (origin.equals(destination)) return Optional.of(List.of(origin));
 
-        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        // A* explores toward the goal instead of expanding a broad BFS
+        // wavefront. This makes long approaches much quicker while preserving
+        // the same bounded node budget and live safety checks.
+        PriorityQueue<PathNode> open = new PriorityQueue<>(
+            Comparator.comparingInt(PathNode::estimate)
+                .thenComparingInt(PathNode::cost)
+                .thenComparingLong(PathNode::order));
         Map<BlockPos, BlockPos> previous = new HashMap<>();
-        queue.add(origin);
+        Map<BlockPos, Integer> costs = new HashMap<>();
+        long order = 0L;
+        open.add(new PathNode(origin, 0, manhattan(origin, destination), order++));
         previous.put(origin, null);
+        costs.put(origin, 0);
 
-        while (!queue.isEmpty() && previous.size() <= MAX_VISITED_NODES) {
-            BlockPos current = queue.removeFirst();
+        while (!open.isEmpty() && costs.size() <= MAX_VISITED_NODES) {
+            PathNode entry = open.poll();
+            BlockPos current = entry.position();
+            if (entry.cost() != costs.getOrDefault(current, Integer.MAX_VALUE)) continue;
+            if (current.equals(destination)) {
+                return Optional.of(reconstruct(previous, destination));
+            }
+
             for (int[] direction : DIRECTIONS) {
-                // BlockPos.add uses int arithmetic; reject a step that would
-                // wrap across the world's coordinate integer boundary.
                 long nextX = (long) current.getX() + direction[0];
                 long nextZ = (long) current.getZ() + direction[1];
                 if (nextX < Integer.MIN_VALUE || nextX > Integer.MAX_VALUE
                         || nextZ < Integer.MIN_VALUE || nextZ > Integer.MAX_VALUE) continue;
                 BlockPos next = new BlockPos((int) nextX, current.getY(), (int) nextZ);
                 if (nextX < minX || nextX > maxX || nextZ < minZ || nextZ > maxZ
-                        || previous.containsKey(next)
                         || !isSafe.test(next) || !canStep.test(current, next)) continue;
 
-                // Never exceed the configured search budget, even when
-                // the current node has several unvisited neighbors.
-                if (previous.size() >= MAX_VISITED_NODES) {
+                int nextCost = entry.cost() + 1;
+                if (nextCost >= costs.getOrDefault(next, Integer.MAX_VALUE)) continue;
+                if (!costs.containsKey(next) && costs.size() >= MAX_VISITED_NODES) {
                     return Optional.empty();
                 }
+                costs.put(next, nextCost);
                 previous.put(next, current);
-                if (next.equals(destination)) {
-                    return Optional.of(reconstruct(previous, destination));
-                }
-                queue.addLast(next);
+                open.add(new PathNode(next, nextCost,
+                    nextCost + manhattan(next, destination), order++));
             }
         }
         return Optional.empty();
     }
+
+    private static int manhattan(BlockPos a, BlockPos b) {
+        long distance = Math.abs((long)a.getX() - b.getX())
+            + Math.abs((long)a.getZ() - b.getZ());
+        return (int)Math.min(Integer.MAX_VALUE / 4L, distance);
+    }
+
+    private record PathNode(BlockPos position, int cost, int estimate, long order) {}
 
     private static List<BlockPos> reconstruct(Map<BlockPos, BlockPos> previous, BlockPos goal) {
         List<BlockPos> path = new ArrayList<>();
