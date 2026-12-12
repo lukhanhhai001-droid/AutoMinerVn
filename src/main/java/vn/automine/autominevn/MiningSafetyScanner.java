@@ -91,9 +91,9 @@ public final class MiningSafetyScanner {
     public static boolean isSafeStep(World world, AreaSelection area,
                                      BlockPos from, BlockPos to) {
         if (from == null || to == null || from.getY() != to.getY()) return false;
-        int dx = Math.abs(from.getX() - to.getX());
-        int dz = Math.abs(from.getZ() - to.getZ());
-        if (dx + dz != 1) return false;
+        long dx = Math.abs((long) from.getX() - to.getX());
+        long dz = Math.abs((long) from.getZ() - to.getZ());
+        if (dx + dz != 1L) return false;
         return isSafePathPosition(world, area, from)
             && isSafePathPosition(world, area, to);
     }
