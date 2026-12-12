@@ -5,6 +5,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.util.math.Box;
 import net.minecraft.item.ItemStack;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
@@ -30,6 +32,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static int hudTicker;
     private static int waitForServerTicks;
     private static int failureCooldownTicks;
+    private static BlockPos pendingPickupPos;
+    private static int pickupWaitTicks;
+    private static final int PICKUP_WAIT_LIMIT_TICKS = 40;
     private static boolean startedBreaking;
     private static BlockPos breakingPos;
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
@@ -88,12 +93,16 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             while (pickupToggle.wasPressed()) {
                 pickupEnabled = !pickupEnabled;
+                if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup();
                 client.player.sendMessage(Text.literal("Thu nhặt vật phẩm: "
                     + (pickupEnabled ? "BẬT" : "TẮT")), false);
             }
 
             if (failureCooldownTicks > 0) failureCooldownTicks--;
-            if (SESSION.state() == MiningSession.State.RUNNING) tickMining(client);
+            if (SESSION.state() == MiningSession.State.RUNNING) {
+                if (pendingPickupPos != null) tickPickupWait(client);
+                else tickMining(client);
+            }
             if (++hudTicker >= 10) {
                 hudTicker = 0;
                 if (SESSION.state() != MiningSession.State.IDLE) {
@@ -123,8 +132,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         BlockState state = client.world.getBlockState(target);
         if (state.isAir()) {
-            SESSION.markCurrentMined();
             resetBreaking(client);
+            beginPickupWait(target);
             return;
         }
 
@@ -194,13 +203,44 @@ public final class AutoMineVNClient implements ClientModInitializer {
             client.interactionManager.updateBlockBreakingProgress(target, side);
             waitForServerTicks++;
             if (client.world.getBlockState(target).isAir()) {
-                SESSION.markCurrentMined();
                 resetBreaking(client);
+                beginPickupWait(target);
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
                 resetBreaking(client);
                 registerFailure("Chưa nhận xác nhận block từ máy chủ");
             }
         }
+    }
+
+    private static void beginPickupWait(BlockPos minedPos) {
+        if (!pickupEnabled) {
+            SESSION.markCurrentMined();
+            return;
+        }
+        pendingPickupPos = minedPos.toImmutable();
+        pickupWaitTicks = 0;
+    }
+
+    private static void tickPickupWait(MinecraftClient client) {
+        if (!pickupEnabled || pendingPickupPos == null) {
+            finishPendingPickup();
+            return;
+        }
+        Box searchBox = new Box(pendingPickupPos).expand(2.5);
+        boolean dropsRemain = !client.world.getEntitiesByClass(
+            ItemEntity.class, searchBox, item -> item.isAlive() && !item.getStack().isEmpty()
+        ).isEmpty();
+        pickupWaitTicks++;
+        if (!dropsRemain || pickupWaitTicks >= PICKUP_WAIT_LIMIT_TICKS) {
+            finishPendingPickup();
+        }
+    }
+
+    private static void finishPendingPickup() {
+        if (pendingPickupPos == null) return;
+        pendingPickupPos = null;
+        pickupWaitTicks = 0;
+        SESSION.markCurrentMined();
     }
 
     private static void registerFailure(String reason) {
