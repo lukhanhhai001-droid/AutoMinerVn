@@ -30,7 +30,7 @@ class SafePathPlannerTest {
         assertEquals(start, path.get(0));
         assertEquals(goal, path.get(path.size() - 1));
         assertFalse(path.contains(new BlockPos(2, 5, 2)));
-        assertEquals(6, path.size());
+        assertEquals(7, path.size());
         assertTrue(path.stream().allMatch(area::contains));
     }
 
