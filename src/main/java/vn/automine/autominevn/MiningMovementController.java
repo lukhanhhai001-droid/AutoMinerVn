@@ -1,0 +1,108 @@
+package vn.automine.autominevn;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Conservative waypoint movement using the game's ordinary forward input.
+ * It never teleports, changes velocity, jumps, sprints, or leaves the selected
+ * cuboid. Any unexpected position or unsafe next step stops movement.
+ */
+public final class MiningMovementController {
+    public enum Result { MOVING, ARRIVED, NO_SAFE_ROUTE, BLOCKED }
+
+    private final RouteFollower follower = new RouteFollower();
+    private BlockPos plannedTarget;
+    private BlockPos plannedStart;
+
+    public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
+        if (client == null || client.player == null || client.world == null
+                || client.options == null || target == null) {
+            stop(client);
+            return Result.BLOCKED;
+        }
+
+        BlockPos feet = client.player.getBlockPos();
+        if (!area.contains(feet) || !area.contains(target)) {
+            stop(client);
+            clear();
+            return Result.NO_SAFE_ROUTE;
+        }
+
+        double reach = client.player.getBlockInteractionRange();
+        Vec3d eye = client.player.getEyePos();
+        if (eye.squaredDistanceTo(Vec3d.ofCenter(target)) <= reach * reach) {
+            stop(client);
+            clear();
+            return Result.ARRIVED;
+        }
+
+        if (plannedTarget == null || !plannedTarget.equals(target)
+                || !follower.hasRoute()) {
+            Optional<MiningApproachPlanner.Plan> plan = MiningApproachPlanner.findPlan(
+                client.world, area, feet, target, eye, reach
+            );
+            if (plan.isEmpty()) {
+                stop(client);
+                clear();
+                return Result.NO_SAFE_ROUTE;
+            }
+            List<BlockPos> route = plan.get().route();
+            if (!follower.setRoute(route)) {
+                stop(client);
+                clear();
+                return Result.NO_SAFE_ROUTE;
+            }
+            plannedTarget = target.toImmutable();
+            plannedStart = feet.toImmutable();
+        }
+
+        if (feet.equals(follower.nextWaypoint())) {
+            follower.confirmReached(feet);
+        } else if (plannedStart != null && !feet.equals(plannedStart)
+                && !feet.equals(follower.nextWaypoint())) {
+            // The player was displaced or movement did not land on the expected tile.
+            stop(client);
+            clear();
+            return Result.BLOCKED;
+        }
+
+        BlockPos next = follower.nextWaypoint();
+        if (next == null) {
+            stop(client);
+            clear();
+            return Result.ARRIVED;
+        }
+        if (!MiningSafetyScanner.isSafeStep(client.world, area, feet, next)) {
+            stop(client);
+            clear();
+            return Result.BLOCKED;
+        }
+
+        double dx = next.getX() + 0.5 - client.player.getX();
+        double dz = next.getZ() + 0.5 - client.player.getZ();
+        float yaw = (float)(MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
+        client.player.setYaw(yaw);
+        client.player.setPitch(0.0F);
+        client.options.forwardKey.setPressed(true);
+        return Result.MOVING;
+    }
+
+    public void stop(MinecraftClient client) {
+        if (client != null && client.options != null) {
+            client.options.forwardKey.setPressed(false);
+        }
+    }
+
+    public void clear() {
+        follower.clear();
+        plannedTarget = null;
+        plannedStart = null;
+    }
+}
