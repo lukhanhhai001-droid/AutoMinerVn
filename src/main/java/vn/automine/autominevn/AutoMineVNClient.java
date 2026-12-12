@@ -51,6 +51,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static final ArrayDeque<BlockPos> newBlockTargets = new ArrayDeque<>();
     private static final Set<BlockPos> queuedNewBlocks = new HashSet<>();
     private static boolean pendingPickupAdvancesSession;
+    private record PickupTask(BlockPos pos, boolean advancesSession) {
+        private PickupTask { pos = pos.toImmutable(); }
+    }
+    private static final ArrayDeque<PickupTask> deferredPickupTasks = new ArrayDeque<>();
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
     private static BlockPos pendingFloorPos;
     private static int floorConfirmTicks;
@@ -328,7 +332,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
         String hazard = MiningSafetyScanner.inspectTarget(client.world, target);
         if (hazard != null) {
             resetBreaking(client);
-            registerFailure("Tạm thời bỏ qua mục tiêu nguy hiểm: " + hazard);
+            if (miningNewBlock) {
+                finishNewBlockTarget(target);
+                client.player.sendMessage(Text.literal(
+                    "Auto MineVN: Bỏ qua block mới không an toàn: " + hazard), true);
+                return;
+            }
+            registerFailure("Tạm thời bỏ qua mục tiêu nguy hiểm: " + hazard,
+                !miningObstruction && !miningNewBlock);
             return;
         }
 
@@ -336,14 +347,16 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 client.world, client.player.getBlockPos(), client.player.isOnGround())) {
             resetBreaking(client);
             if (!tickFloorPlacement(client)) {
-                registerFailure("Chưa thể đặt nền an toàn; sẽ tự thử lại");
+                registerFailure("Chưa thể đặt nền an toàn; sẽ tự thử lại",
+                    !miningObstruction && !miningNewBlock);
             }
             return;
         }
 
         if (!ensureSuitableTool(client, state)) {
             resetBreaking(client);
-            registerFailure("Chưa có công cụ phù hợp còn đủ độ bền; sẽ tự thử lại");
+            registerFailure("Chưa có công cụ phù hợp còn đủ độ bền; sẽ tự thử lại",
+                !miningObstruction && !miningNewBlock);
             return;
         }
 
@@ -395,7 +408,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
             if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
                     || movement == MiningMovementController.Result.BLOCKED) {
                 MOVEMENT.stop(client);
-                registerFailure("Chưa tìm được đường đi an toàn tới block; sẽ tự tìm lại");
+                registerFailure("Chưa tìm được đường đi an toàn tới block; sẽ tự tìm lại",
+                    !miningObstruction && !miningNewBlock);
             }
             return;
         } else {
@@ -452,7 +466,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
             startedBreaking = client.interactionManager.attackBlock(target, side);
             waitForServerTicks = 0;
             if (!startedBreaking) {
-                registerFailure("Thao tác đào bị từ chối");
+                registerFailure("Thao tác đào bị từ chối",
+                    !miningObstruction && !miningNewBlock);
                 resetBreaking(client);
             }
             return;
@@ -475,7 +490,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 beginPickupWait(target, true);
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
                 resetBreaking(client);
-                registerFailure("Chưa nhận xác nhận block từ máy chủ");
+                registerFailure("Chưa nhận xác nhận block từ máy chủ",
+                    !miningObstruction && !miningNewBlock);
             }
         }
     }
@@ -556,6 +572,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
             if (advancesSession) SESSION.markCurrentMined();
             return;
         }
+        // Preserve an earlier drop task when a newly placed priority block
+        // interrupts its pickup wait.
+        if (pendingPickupPos != null) {
+            deferredPickupTasks.addLast(
+                new PickupTask(pendingPickupPos, pendingPickupAdvancesSession));
+        }
         pendingPickupPos = minedPos.toImmutable();
         pendingPickupAdvancesSession = advancesSession;
         pickupWaitTicks = 0;
@@ -604,6 +626,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (advancesSession && SESSION.state() == MiningSession.State.RUNNING) {
             SESSION.markCurrentMined();
         }
+        if (!deferredPickupTasks.isEmpty()) {
+            PickupTask next = deferredPickupTasks.removeFirst();
+            pendingPickupPos = next.pos();
+            pendingPickupAdvancesSession = next.advancesSession();
+        }
     }
 
     private static void clearPendingPickup() {
@@ -612,6 +639,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         queuedNewBlocks.clear();
         pendingPickupPos = null;
         pendingPickupAdvancesSession = false;
+        deferredPickupTasks.clear();
         pickupWaitTicks = 0;
         pendingFloorPos = null;
         floorConfirmTicks = 0;
@@ -629,8 +657,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
         return SESSION.currentTarget();
     }
 
-    private static void registerFailure(String reason) {
-        SESSION.markCurrentFailed(reason);
+    private static void registerFailure(String reason, boolean affectsCurrentPlanTarget) {
+        // Priority blocks and temporary obstructions are not the current
+        // serpentine cell; their failures must not corrupt plan retry state.
+        if (affectsCurrentPlanTarget) SESSION.markCurrentFailed(reason);
         failureCooldownTicks = 20;
     }
     private static void resetBreaking(MinecraftClient client) {
