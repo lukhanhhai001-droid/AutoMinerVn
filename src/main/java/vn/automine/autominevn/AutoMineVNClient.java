@@ -280,6 +280,39 @@ public final class AutoMineVNClient implements ClientModInitializer {
         waitForServerTicks = 0;
     }
 
+    /**
+     * Selects the fastest suitable tool in the hotbar that has safe durability.
+     * Uses normal inventory selection and ordinary mining interactions.
+     */
+    private static boolean ensureSuitableTool(MinecraftClient client, BlockState state) {
+        var inventory = client.player.getInventory();
+        ItemStack held = inventory.getStack(inventory.getSelectedSlot());
+        if (isUsableTool(held, state)) return true;
+
+        int bestSlot = -1;
+        float bestSpeed = -1.0F;
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack candidate = inventory.getStack(slot);
+            if (!isUsableTool(candidate, state)) continue;
+            float speed = candidate.getMiningSpeedMultiplier(state);
+            if (speed > bestSpeed) {
+                bestSpeed = speed;
+                bestSlot = slot;
+            }
+        }
+        if (bestSlot < 0) return false;
+        inventory.setSelectedSlot(bestSlot);
+        client.player.sendMessage(Text.literal(
+            "Auto MineVN: Đã chuyển sang công cụ phù hợp ở ô " + (bestSlot + 1)), false);
+        return true;
+    }
+
+    private static boolean isUsableTool(ItemStack stack, BlockState state) {
+        return !stack.isEmpty() && stack.isSuitableFor(state)
+            && (!stack.isDamageable()
+                || stack.getMaxDamage() - stack.getDamage() > 2);
+    }
+
     private static String formatPos(BlockPos pos) {
         return pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
     }
