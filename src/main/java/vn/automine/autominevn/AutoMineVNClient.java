@@ -4,7 +4,6 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.item.ItemStack;
@@ -146,10 +145,20 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        if (hasNearbyLava(client, target)) {
+        String hazard = MiningSafetyScanner.inspectTarget(client.world, target);
+        if (hazard != null) {
             resetBreaking(client);
             SESSION.togglePause();
-            client.player.sendMessage(Text.literal("Auto MineVN: Tạm dừng — phát hiện dung nham gần block mục tiêu."), false);
+            client.player.sendMessage(Text.literal("Auto MineVN: Tạm dừng — " + hazard + "."), false);
+            return;
+        }
+
+        if (MiningSafetyScanner.hasMissingGround(
+                client.world, client.player.getBlockPos(), client.player.isOnGround())) {
+            resetBreaking(client);
+            SESSION.togglePause();
+            client.player.sendMessage(Text.literal(
+                "Auto MineVN: Tạm dừng — không phát hiện mặt đỡ an toàn dưới chân."), false);
             return;
         }
 
@@ -265,15 +274,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
         SESSION.markCurrentFailed(reason);
         failureCooldownTicks = 20;
     }
-    private static boolean hasNearbyLava(MinecraftClient client, BlockPos target) {
-        for (Direction direction : Direction.values()) {
-            BlockPos neighbor = target.offset(direction);
-            BlockState neighborState = client.world.getBlockState(neighbor);
-            if (neighborState.isOf(Blocks.LAVA)) return true;
-        }
-        return false;
-    }
-
     private static void resetBreaking(MinecraftClient client) {
         if (client.interactionManager != null && startedBreaking) {
             client.interactionManager.cancelBlockBreaking();
