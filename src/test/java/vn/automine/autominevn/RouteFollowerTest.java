@@ -63,4 +63,30 @@ class RouteFollowerTest {
         )));
         assertFalse(follower.hasRoute());
     }
+
+    @Test
+    void routeSnapshotDoesNotChangeWhenCallerMutatesInputList() {
+        RouteFollower follower = new RouteFollower();
+        var mutableRoute = new java.util.ArrayList<>(List.of(
+            new BlockPos(0, 5, 0), new BlockPos(1, 5, 0), new BlockPos(2, 5, 0)
+        ));
+        assertTrue(follower.setRoute(mutableRoute));
+
+        mutableRoute.set(1, new BlockPos(100, 5, 100));
+        mutableRoute.clear();
+
+        assertEquals(new BlockPos(1, 5, 0), follower.nextWaypoint());
+        assertEquals(3, follower.routeLength());
+    }
+
+    @Test
+    void rejectsExtremeCoordinateJumpWithoutIntegerOverflow() {
+        RouteFollower follower = new RouteFollower();
+        assertFalse(follower.setRoute(List.of(
+            new BlockPos(Integer.MIN_VALUE, 5, 0),
+            new BlockPos(Integer.MAX_VALUE, 5, 0)
+        )));
+        assertFalse(follower.hasRoute());
+    }
+
 }
