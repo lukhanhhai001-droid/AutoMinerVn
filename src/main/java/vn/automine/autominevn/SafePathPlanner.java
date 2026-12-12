@@ -67,7 +67,9 @@ public final class SafePathPlanner {
             return Optional.empty();
         }
         return findPathWithinBounds(start, goal,
-            area.minX(), area.maxX(), area.minZ(), area.maxZ(), isSafe, canStep);
+            area.minX(), area.maxX(), area.minZ(), area.maxZ(),
+            feet -> area.contains(feet) && isSafe.test(feet),
+            (from, to) -> area.contains(from) && area.contains(to) && canStep.test(from, to));
     }
 
     /**
