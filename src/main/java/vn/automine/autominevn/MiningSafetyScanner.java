@@ -5,6 +5,9 @@ import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
+import java.util.List;
+import java.util.Optional;
+
 /**
  * Conservative local hazard checks. This scanner reports hazards only; it
  * never attempts to navigate around them or alter the terrain.
@@ -81,6 +84,23 @@ public final class MiningSafetyScanner {
         if (dx + dz != 1) return false;
         return isSafePathPosition(world, area, from)
             && isSafePathPosition(world, area, to);
+    }
+
+    /**
+     * Builds a conservative route using live world checks for every tile and
+     * every cardinal step. Planning only: callers must not assume this moves
+     * the player or guarantees that a multiplayer server will accept movement.
+     */
+    public static Optional<List<BlockPos>> findSafePath(
+            World world, AreaSelection area, BlockPos start, BlockPos goal) {
+        if (world == null || area == null) return Optional.empty();
+        return SafePathPlanner.findPath(
+            area,
+            start,
+            goal,
+            feet -> isSafePathPosition(world, area, feet),
+            (from, to) -> isSafeStep(world, area, from, to)
+        );
     }
 
     /**
