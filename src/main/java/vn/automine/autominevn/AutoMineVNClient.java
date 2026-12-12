@@ -173,7 +173,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             while (pickupToggle.wasPressed()) {
                 pickupEnabled = !pickupEnabled;
-                if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup();
+                if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup(client);
                 client.player.sendMessage(Text.literal("Thu nhặt vật phẩm: "
                     + (pickupEnabled ? "BẬT" : "TẮT")), false);
             }
@@ -247,7 +247,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     private static void togglePickup(MinecraftClient client) {
         pickupEnabled = !pickupEnabled;
-        if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup();
+        if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup(client);
         if (client.player != null) client.player.sendMessage(Text.literal("Thu nhặt: "
             + (pickupEnabled ? "BẬT" : "TẮT")), false);
     }
@@ -589,7 +589,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     private static void tickPickupWait(MinecraftClient client) {
         if (!pickupEnabled || pendingPickupPos == null) {
-            finishPendingPickup();
+            finishPendingPickup(client);
             return;
         }
         Box searchBox = new Box(pendingPickupPos).expand(2.5);
@@ -609,26 +609,34 @@ public final class AutoMineVNClient implements ClientModInitializer {
         } else {
             MOVEMENT.stop(client);
             MOVEMENT.clear();
-            finishPendingPickup();
+            finishPendingPickup(client);
             return;
         }
         if (pickupWaitTicks >= PICKUP_WAIT_LIMIT_TICKS) {
             MOVEMENT.stop(client);
             MOVEMENT.clear();
-            finishPendingPickup();
+            finishPendingPickup(client);
         }
     }
 
-    private static void finishPendingPickup() {
+    private static void finishPendingPickup(MinecraftClient client) {
         if (pendingPickupPos == null) return;
+        BlockPos finishedPos = pendingPickupPos;
         boolean advancesSession = pendingPickupAdvancesSession;
         pendingPickupPos = null;
         pendingPickupAdvancesSession = false;
         pickupWaitTicks = 0;
-        // Only normal serpentine targets advance session progress; newly placed
-        // priority blocks are extra work and must not count as planned cells.
-        if (advancesSession && SESSION.state() == MiningSession.State.RUNNING) {
-            SESSION.markCurrentMined();
+        // A block can be placed back into the cell while its drops are being
+        // collected. Never advance the plan unless that exact planned cell is
+        // still air at confirmation time.
+        if (advancesSession && SESSION.state() == MiningSession.State.RUNNING
+                && finishedPos.equals(SESSION.currentTarget())) {
+            if (client != null && client.world != null
+                    && client.world.getBlockState(finishedPos).isAir()) {
+                SESSION.markCurrentMined();
+            } else if (client != null && client.world != null) {
+                onBlockAppeared(finishedPos);
+            }
         }
         if (!deferredPickupTasks.isEmpty()) {
             PickupTask next = deferredPickupTasks.removeFirst();
