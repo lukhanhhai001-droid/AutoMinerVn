@@ -29,6 +29,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static boolean pickupEnabled = true;
     private static int hudTicker;
     private static int waitForServerTicks;
+    private static int failureCooldownTicks;
     private static boolean startedBreaking;
     private static BlockPos breakingPos;
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
@@ -91,6 +92,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     + (pickupEnabled ? "BẬT" : "TẮT")), false);
             }
 
+            if (failureCooldownTicks > 0) failureCooldownTicks--;
             if (SESSION.state() == MiningSession.State.RUNNING) tickMining(client);
             if (++hudTicker >= 10) {
                 hudTicker = 0;
@@ -107,7 +109,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     }
 
     private static void tickMining(MinecraftClient client) {
-        if (client.interactionManager == null) return;
+        if (client.interactionManager == null || failureCooldownTicks > 0) return;
         BlockPos target = SESSION.currentTarget();
         if (target == null) {
             resetBreaking(client);
@@ -115,7 +117,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
         if (!AREA.contains(target)) {
             resetBreaking(client);
-            SESSION.markCurrentFailed("Mục tiêu nằm ngoài vùng đã chọn");
+            registerFailure("Mục tiêu nằm ngoài vùng đã chọn");
             return;
         }
 
@@ -148,7 +150,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             client.player.getY() - 0.05, client.player.getZ());
         if (target.equals(feetBlock)) {
             resetBreaking(client);
-            SESSION.markCurrentFailed("Mục tiêu đang đỡ vị trí đứng");
+            registerFailure("Mục tiêu đang đỡ vị trí đứng");
             return;
         }
 
@@ -156,7 +158,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         double reach = client.player.getBlockInteractionRange();
         if (client.player.getEyePos().squaredDistanceTo(center) > reach * reach) {
             resetBreaking(client);
-            SESSION.markCurrentFailed("Block ngoài tầm với — hãy di chuyển lại gần");
+            registerFailure("Block ngoài tầm với — hãy di chuyển lại gần");
             return;
         }
 
@@ -171,7 +173,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (!(hit instanceof BlockHitResult blockHit)
                 || !blockHit.getBlockPos().equals(target)) {
             resetBreaking(client);
-            SESSION.markCurrentFailed("Không ngắm trúng block mục tiêu");
+            registerFailure("Không ngắm trúng block mục tiêu");
             return;
         }
 
@@ -182,7 +184,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             startedBreaking = client.interactionManager.attackBlock(target, side);
             waitForServerTicks = 0;
             if (!startedBreaking) {
-                SESSION.markCurrentFailed("Thao tác đào bị từ chối");
+                registerFailure("Thao tác đào bị từ chối");
                 resetBreaking(client);
             }
             return;
@@ -196,11 +198,15 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 resetBreaking(client);
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
                 resetBreaking(client);
-                SESSION.markCurrentFailed("Chưa nhận xác nhận block từ máy chủ");
+                registerFailure("Chưa nhận xác nhận block từ máy chủ");
             }
         }
     }
 
+    private static void registerFailure(String reason) {
+        SESSION.markCurrentFailed(reason);
+        failureCooldownTicks = 20;
+    }
     private static boolean hasNearbyLava(MinecraftClient client, BlockPos target) {
         for (Direction direction : Direction.values()) {
             BlockPos neighbor = target.offset(direction);
