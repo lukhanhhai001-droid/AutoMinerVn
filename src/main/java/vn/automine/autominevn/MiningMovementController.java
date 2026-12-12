@@ -20,7 +20,11 @@ public final class MiningMovementController {
     private BlockPos plannedTarget;
     private BlockPos lastConfirmedPosition;
     private int ticksWithoutWaypointProgress;
-    private static final int MOVEMENT_TIMEOUT_TICKS = 80;
+    private double lastProgressX;
+    private double lastProgressZ;
+    private static final int MOVEMENT_TIMEOUT_TICKS = 120;
+    private static final double WAYPOINT_TOLERANCE_SQUARED = 0.90 * 0.90;
+    private static final double PROGRESS_EPSILON_SQUARED = 0.0025;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
         if (client == null || client.player == null || client.world == null
@@ -75,6 +79,8 @@ public final class MiningMovementController {
             plannedTarget = target.toImmutable();
             lastConfirmedPosition = feet.toImmutable();
             ticksWithoutWaypointProgress = 0;
+            lastProgressX = client.player.getX();
+            lastProgressZ = client.player.getZ();
         }
 
         if (feet.equals(follower.nextWaypoint())) {
@@ -85,11 +91,26 @@ public final class MiningMovementController {
             }
             lastConfirmedPosition = feet.toImmutable();
             ticksWithoutWaypointProgress = 0;
-        } else if (lastConfirmedPosition != null && !feet.equals(lastConfirmedPosition)) {
-            // The player was displaced or movement did not land on the expected tile.
-            stop(client);
-            clear();
-            return Result.BLOCKED;
+            lastProgressX = client.player.getX();
+            lastProgressZ = client.player.getZ();
+        } else {
+            // Forward input can cross a block boundary between ticks or server
+            // position corrections can leave the player fractionally off-center.
+            // Accept that movement while the player remains close to the waypoint;
+            // the old exact-block-position check caused needless stop/replan loops.
+            BlockPos expected = follower.nextWaypoint();
+            if (expected == null) {
+                stop(client);
+                clear();
+                return Result.BLOCKED;
+            }
+            double wx = expected.getX() + 0.5 - client.player.getX();
+            double wz = expected.getZ() + 0.5 - client.player.getZ();
+            if (wx * wx + wz * wz > WAYPOINT_TOLERANCE_SQUARED) {
+                stop(client);
+                clear();
+                return Result.BLOCKED;
+            }
         }
 
         BlockPos next = follower.nextWaypoint();
@@ -115,7 +136,14 @@ public final class MiningMovementController {
             client.options.forwardKey.setPressed(false);
             return Result.MOVING;
         }
-        if (++ticksWithoutWaypointProgress >= MOVEMENT_TIMEOUT_TICKS) {
+
+        double movedX = client.player.getX() - lastProgressX;
+        double movedZ = client.player.getZ() - lastProgressZ;
+        if (movedX * movedX + movedZ * movedZ >= PROGRESS_EPSILON_SQUARED) {
+            ticksWithoutWaypointProgress = 0;
+            lastProgressX = client.player.getX();
+            lastProgressZ = client.player.getZ();
+        } else if (++ticksWithoutWaypointProgress >= MOVEMENT_TIMEOUT_TICKS) {
             stop(client);
             clear();
             return Result.BLOCKED;
@@ -146,5 +174,7 @@ public final class MiningMovementController {
         plannedTarget = null;
         lastConfirmedPosition = null;
         ticksWithoutWaypointProgress = 0;
+        lastProgressX = 0.0;
+        lastProgressZ = 0.0;
     }
 }
