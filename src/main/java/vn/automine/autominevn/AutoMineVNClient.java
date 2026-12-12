@@ -37,6 +37,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static int pickupWaitTicks;
     private static final int PICKUP_WAIT_LIMIT_TICKS = 40;
     private static boolean startedBreaking;
+    private static final MiningMovementController MOVEMENT = new MiningMovementController();
     private static BlockPos breakingPos;
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
 
@@ -231,8 +232,19 @@ public final class AutoMineVNClient implements ClientModInitializer {
         double reach = client.player.getBlockInteractionRange();
         if (client.player.getEyePos().squaredDistanceTo(center) > reach * reach) {
             resetBreaking(client);
-            registerFailure("Block ngoài tầm với — hãy di chuyển lại gần");
+            MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+            if (movement == MiningMovementController.Result.MOVING) return;
+            if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
+                    || movement == MiningMovementController.Result.BLOCKED) {
+                MOVEMENT.stop(client);
+                SESSION.togglePause();
+                client.player.sendMessage(Text.literal(
+                    "Auto MineVN: Tạm dừng — không có đường đi an toàn tới vị trí đào."), false);
+            }
             return;
+        } else {
+            MOVEMENT.stop(client);
+            MOVEMENT.clear();
         }
 
         Vec3d delta = center.subtract(client.player.getEyePos());
@@ -321,6 +333,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         failureCooldownTicks = 20;
     }
     private static void resetBreaking(MinecraftClient client) {
+        MOVEMENT.stop(client);
         if (client.interactionManager != null && startedBreaking) {
             client.interactionManager.cancelBlockBreaking();
         }
