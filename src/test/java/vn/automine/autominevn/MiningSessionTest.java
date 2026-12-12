@@ -47,6 +47,23 @@ class MiningSessionTest {
         assertNull(session.currentTarget());
     }
 
+
+    @Test
+    void rejectsOversizedAreaWithoutStartingMining() {
+        AreaSelection huge = new AreaSelection();
+        huge.setFirst(new BlockPos(Integer.MIN_VALUE, 0, Integer.MIN_VALUE));
+        huge.setSecond(new BlockPos(Integer.MAX_VALUE, 0, Integer.MAX_VALUE));
+        MiningSession session = new MiningSession();
+
+        session.start(huge);
+
+        assertEquals(MiningSession.State.ERROR, session.state());
+        assertEquals(0, session.total());
+        assertEquals(0, session.progressPercent());
+        assertNull(session.currentTarget());
+        assertTrue(session.statusMessage().contains("quá lớn"));
+    }
+
     @Test
     void activePlanUsesSnapshotOfSelectedCorners() {
         AreaSelection area = new AreaSelection();
