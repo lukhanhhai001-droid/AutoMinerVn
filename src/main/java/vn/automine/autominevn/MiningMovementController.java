@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Conservative waypoint movement using the game's ordinary forward input.
- * It never teleports, changes velocity, jumps, sprints, or leaves the selected
- * cuboid. Any unexpected position or unsafe next step stops movement.
+ * Smooth, conservative waypoint movement using ordinary walking input.
+ * Uses a normal jump only for a validated one-block ascent. Never sprints,
+ * teleports, changes velocity, or intentionally leaves the planned route.
  */
 public final class MiningMovementController {
     public enum Result { MOVING, ARRIVED, NO_SAFE_ROUTE, BLOCKED }
@@ -22,34 +22,19 @@ public final class MiningMovementController {
     private int ticksWithoutWaypointProgress;
     private double lastProgressX;
     private double lastProgressZ;
+    private boolean jumpStartedForWaypoint;
+
     private static final int MOVEMENT_TIMEOUT_TICKS = 120;
     private static final double PROGRESS_EPSILON_SQUARED = 0.0025;
-    private static final double WAYPOINT_CENTER_EPSILON_SQUARED = 0.035;
+    private static final double WAYPOINT_CENTER_EPSILON_SQUARED = 0.025;
+    private static final float TURN_RATE_DEGREES = 12.0F;
+    private static final float MOVE_ALIGNMENT_DEGREES = 18.0F;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
         if (client == null || client.player == null || client.world == null
                 || client.options == null || area == null || target == null) {
             stop(client);
             return Result.BLOCKED;
-        }
-
-        // Keep following the current waypoint during a planned one-block descent.
-        // Gravity must be allowed to finish the step; clearing the route here made
-        // every lower layer look unreachable as soon as the player left an edge.
-        if (!client.player.isOnGround()) {
-            BlockPos airborneWaypoint = follower.nextWaypoint();
-            if (airborneWaypoint == null) {
-                stop(client);
-                return Result.BLOCKED;
-            }
-            double airDx = airborneWaypoint.getX() + 0.5 - client.player.getX();
-            double airDz = airborneWaypoint.getZ() + 0.5 - client.player.getZ();
-            float airYaw = (float)(MathHelper.atan2(airDz, airDx) * (180.0 / Math.PI)) - 90.0F;
-            float airDelta = MathHelper.wrapDegrees(airYaw - client.player.getYaw());
-            client.player.setYaw(client.player.getYaw() + MathHelper.clamp(airDelta, -18.0F, 18.0F));
-            client.options.forwardKey.setPressed(Math.abs(airDelta) <= 30.0F);
-            client.options.sprintKey.setPressed(false);
-            return Result.MOVING;
         }
 
         BlockPos feet = client.player.getBlockPos();
@@ -59,8 +44,6 @@ public final class MiningMovementController {
             return Result.NO_SAFE_ROUTE;
         }
 
-        // Arrive on a cardinal tile directly beside the target: the block is
-        // then one block in front of the player, rather than merely inside reach.
         if (isAdjacentStandingTile(feet, target)) {
             stop(client);
             clear();
@@ -69,9 +52,6 @@ public final class MiningMovementController {
 
         if (plannedTarget == null || !plannedTarget.equals(target)
                 || !follower.hasRoute()) {
-            // Use the player's real eye position and the interaction manager's
-            // vanilla reach. The planner only accepts a cardinal standing tile
-            // exactly one block beside the target.
             Vec3d eyePosition = client.player.getEyePos();
             double interactionReach = client.player.getBlockInteractionRange();
             Optional<MiningApproachPlanner.Plan> plan = MiningApproachPlanner.findPlan(
@@ -93,35 +73,37 @@ public final class MiningMovementController {
             ticksWithoutWaypointProgress = 0;
             lastProgressX = client.player.getX();
             lastProgressZ = client.player.getZ();
+            jumpStartedForWaypoint = false;
         }
 
-        BlockPos expectedWaypoint = follower.nextWaypoint();
-        if (expectedWaypoint == null) {
+        BlockPos waypoint = follower.nextWaypoint();
+        if (waypoint == null) {
             stop(client);
             clear();
             return Result.ARRIVED;
         }
 
-        if (feet.equals(expectedWaypoint)) {
-            // Do not advance as soon as the player's bounding box crosses the
-            // block border. Center on the waypoint first so turns and layer
-            // transitions start from a predictable position.
-            double centerDx = expectedWaypoint.getX() + 0.5 - client.player.getX();
-            double centerDz = expectedWaypoint.getZ() + 0.5 - client.player.getZ();
+        // Keep steering toward the same waypoint while airborne. This is
+        // important for a planned one-block drop or jump; replanning mid-air
+        // used to discard the route and cause oscillation.
+        if (!client.player.isOnGround()) {
+            client.options.jumpKey.setPressed(false);
+            steer(client, waypoint, 30.0F);
+            client.options.sprintKey.setPressed(false);
+            return Result.MOVING;
+        }
+
+        if (feet.equals(waypoint)) {
+            double centerDx = waypoint.getX() + 0.5 - client.player.getX();
+            double centerDz = waypoint.getZ() + 0.5 - client.player.getZ();
             if (centerDx * centerDx + centerDz * centerDz
                     > WAYPOINT_CENTER_EPSILON_SQUARED) {
-                float centerYaw = (float)(MathHelper.atan2(centerDz, centerDx)
-                    * (180.0 / Math.PI)) - 90.0F;
-                float centerDelta = MathHelper.wrapDegrees(centerYaw - client.player.getYaw());
-                client.player.setYaw(client.player.getYaw()
-                    + MathHelper.clamp(centerDelta, -22.0F, 22.0F));
-                client.options.forwardKey.setPressed(Math.abs(centerDelta) <= 12.0F);
-                client.options.sprintKey.setPressed(false);
+                steer(client, waypoint, MOVE_ALIGNMENT_DEGREES);
                 return Result.MOVING;
             }
+
             stop(client);
             if (!follower.confirmReached(feet)) {
-                stop(client);
                 clear();
                 return Result.BLOCKED;
             }
@@ -129,40 +111,39 @@ public final class MiningMovementController {
             ticksWithoutWaypointProgress = 0;
             lastProgressX = client.player.getX();
             lastProgressZ = client.player.getZ();
+            jumpStartedForWaypoint = false;
         } else if (lastConfirmedPosition == null
                 || !feet.equals(lastConfirmedPosition)) {
-            // The player must remain on the current route tile until the next
-            // waypoint is actually entered. Do not compare distance to the next
-            // tile center here: at the start of a one-block step that distance
-            // is naturally about one block, which previously marked every
-            // normal step as BLOCKED before forward movement could begin.
             stop(client);
             clear();
             return Result.BLOCKED;
         }
 
-        BlockPos next = follower.nextWaypoint();
-        if (next == null) {
+        waypoint = follower.nextWaypoint();
+        if (waypoint == null) {
             stop(client);
             clear();
             return Result.ARRIVED;
         }
-        if (!MiningSafetyScanner.isSafeWalkingStep(client.world, feet, next)) {
+        if (!MiningSafetyScanner.isSafeWalkingStep(client.world, feet, waypoint)) {
             stop(client);
             clear();
             return Result.BLOCKED;
         }
 
-        double dx = next.getX() + 0.5 - client.player.getX();
-        double dz = next.getZ() + 0.5 - client.player.getZ();
-        float yaw = (float)(MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
-        float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
-        float yawStep = MathHelper.clamp(yawDelta, -22.0F, 22.0F);
-        client.player.setYaw(client.player.getYaw() + yawStep);
-        client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 5.0F));
-        if (Math.abs(yawDelta) > 5.0F) {
-            client.options.forwardKey.setPressed(false);
-            return Result.MOVING;
+        // A one-block rise cannot be walked up in vanilla without jumping.
+        // Trigger one ordinary jump for this waypoint; never hold jump while
+        // airborne, and never repeat it until the waypoint is reached.
+        if (waypoint.getY() > feet.getY()) {
+            if (!jumpStartedForWaypoint) {
+                client.options.jumpKey.setPressed(true);
+                jumpStartedForWaypoint = true;
+            } else {
+                client.options.jumpKey.setPressed(false);
+            }
+        } else {
+            client.options.jumpKey.setPressed(false);
+            jumpStartedForWaypoint = false;
         }
 
         double movedX = client.player.getX() - lastProgressX;
@@ -176,12 +157,31 @@ public final class MiningMovementController {
             clear();
             return Result.BLOCKED;
         }
-        client.options.forwardKey.setPressed(true);
-        // Sprint only on longer, safe straight-route segments. Slow to walking
-        // speed for the final waypoint so the player does not overshoot the stop.
-        // User preference: travel at ordinary walking speed, never sprint.
+
+        steer(client, waypoint, MOVE_ALIGNMENT_DEGREES);
         client.options.sprintKey.setPressed(false);
         return Result.MOVING;
+    }
+
+    /**
+     * Turns gradually while allowing forward movement once the heading is
+     * close enough. This removes the old rotate-stop-rotate-stop behaviour.
+     */
+    private static void steer(MinecraftClient client, BlockPos waypoint,
+                              float movementAlignment) {
+        double dx = waypoint.getX() + 0.5 - client.player.getX();
+        double dz = waypoint.getZ() + 0.5 - client.player.getZ();
+        float desiredYaw = (float)(MathHelper.atan2(dz, dx)
+            * (180.0 / Math.PI)) - 90.0F;
+        float yawDelta = MathHelper.wrapDegrees(desiredYaw - client.player.getYaw());
+        float yawStep = MathHelper.clamp(yawDelta,
+            -TURN_RATE_DEGREES, TURN_RATE_DEGREES);
+        client.player.setYaw(client.player.getYaw() + yawStep);
+        client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 4.0F));
+
+        // Do not walk while facing substantially away from the waypoint.
+        client.options.forwardKey.setPressed(Math.abs(yawDelta) <= movementAlignment);
+        client.options.sprintKey.setPressed(false);
     }
 
     private static float approachAngle(float current, float target, float maxStep) {
@@ -199,6 +199,7 @@ public final class MiningMovementController {
         if (client != null && client.options != null) {
             client.options.forwardKey.setPressed(false);
             client.options.sprintKey.setPressed(false);
+            client.options.jumpKey.setPressed(false);
         }
     }
 
@@ -209,5 +210,6 @@ public final class MiningMovementController {
         ticksWithoutWaypointProgress = 0;
         lastProgressX = 0.0;
         lastProgressZ = 0.0;
+        jumpStartedForWaypoint = false;
     }
 }
