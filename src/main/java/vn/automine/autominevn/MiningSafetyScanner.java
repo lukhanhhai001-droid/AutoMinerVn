@@ -41,19 +41,23 @@ public final class MiningSafetyScanner {
             if (!aboveState.isAir() && aboveState.getFluidState().isEmpty()) break;
         }
 
-        for (BlockPos neighbor : new BlockPos[] {
-                target.up(), target.down(), target.north(),
-                target.south(), target.east(), target.west()
-        }) {
-            BlockState state = world.getBlockState(neighbor);
-            if (state.isOf(Blocks.LAVA)) {
-                return "Phát hiện dung nham sát block mục tiêu";
-            }
-            if (state.getFluidState().isOf(net.minecraft.fluid.Fluids.LAVA)) {
-                return "Phát hiện dung nham sát block mục tiêu";
-            }
-            if (state.getFluidState().isOf(net.minecraft.fluid.Fluids.WATER)) {
-                return "Phát hiện nước sát block mục tiêu";
+        // Check the surrounding 3x3x3 shell, not only the six cardinal
+        // neighbors. A diagonal fluid pocket can still flow into the mined
+        // space after the supporting block is removed.
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) continue;
+                    BlockPos neighbor = target.add(dx, dy, dz);
+                    BlockState state = world.getBlockState(neighbor);
+                    if (state.isOf(Blocks.LAVA)
+                            || state.getFluidState().isOf(net.minecraft.fluid.Fluids.LAVA)) {
+                        return "Phát hiện dung nham gần block mục tiêu";
+                    }
+                    if (state.getFluidState().isOf(net.minecraft.fluid.Fluids.WATER)) {
+                        return "Phát hiện nước gần block mục tiêu";
+                    }
+                }
             }
         }
         return null;
