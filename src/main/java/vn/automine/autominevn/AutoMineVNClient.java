@@ -35,7 +35,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static int failureCooldownTicks;
     private static BlockPos pendingPickupPos;
     private static int pickupWaitTicks;
-    private static final int PICKUP_WAIT_LIMIT_TICKS = 40;
+    private static final int PICKUP_WAIT_LIMIT_TICKS = 200;
     private static boolean startedBreaking;
     private static final MiningMovementController MOVEMENT = new MiningMovementController();
     private static BlockPos breakingPos;
@@ -314,7 +314,24 @@ public final class AutoMineVNClient implements ClientModInitializer {
             ItemEntity.class, searchBox, item -> item.isAlive() && !item.getStack().isEmpty()
         ).isEmpty();
         pickupWaitTicks++;
-        if (!dropsRemain || pickupWaitTicks >= PICKUP_WAIT_LIMIT_TICKS) {
+        if (dropsRemain) {
+            // Approach the drop using the same conservative, same-height route
+            // planner. The controller keeps movement inside the selected area.
+            MiningMovementController.Result pickupMove =
+                MOVEMENT.tick(client, AREA, pendingPickupPos);
+            if (pickupMove == MiningMovementController.Result.BLOCKED
+                    || pickupMove == MiningMovementController.Result.NO_SAFE_ROUTE) {
+                MOVEMENT.stop(client);
+            }
+        } else {
+            MOVEMENT.stop(client);
+            MOVEMENT.clear();
+            finishPendingPickup();
+            return;
+        }
+        if (pickupWaitTicks >= PICKUP_WAIT_LIMIT_TICKS) {
+            MOVEMENT.stop(client);
+            MOVEMENT.clear();
             finishPendingPickup();
         }
     }
