@@ -28,15 +28,15 @@ public final class AutoMineVNMenuScreen extends Screen {
         int top = this.height / 2 - 76;
         int width = 190;
         int x = center - width / 2;
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Chọn góc B1"), b -> selectB1.run())
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Chọn góc B1"), b -> { selectB1.run(); this.close(); })
             .dimensions(x, top, width, 20).build());
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Chọn góc B2"), b -> selectB2.run())
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Chọn góc B2"), b -> { selectB2.run(); this.close(); })
             .dimensions(x, top + 25, width, 20).build());
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Chạy / Tạm dừng"), b -> runPause.run())
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Chạy / Tạm dừng"), b -> { runPause.run(); this.close(); })
             .dimensions(x, top + 50, width, 20).build());
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Dừng"), b -> stop.run())
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Dừng"), b -> { stop.run(); this.close(); })
             .dimensions(x, top + 75, width, 20).build());
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Bật / Tắt nhặt đồ"), b -> pickup.run())
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Bật / Tắt nhặt đồ"), b -> { pickup.run(); this.close(); })
             .dimensions(x, top + 100, width, 20).build());
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Đóng"), b -> this.close())
             .dimensions(x, top + 125, width, 20).build());
