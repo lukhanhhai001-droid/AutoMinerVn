@@ -256,7 +256,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
     public static void onBlockAppeared(BlockPos pos) {
         if (pos == null || SESSION.state() != MiningSession.State.RUNNING || !AREA.contains(pos)) return;
         BlockPos immutable = pos.toImmutable();
-        if (queuedNewBlocks.add(immutable)) newBlockTargets.addLast(immutable);
+        if (queuedNewBlocks.add(immutable)) newBlockTargets.addFirst(immutable);
+        if (immutable.equals(occlusionTarget)) occlusionTarget = null;
     }
 
     private static void discardInactiveNewTargets(MinecraftClient client) {
@@ -308,11 +309,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
             occlusionTarget = null;
             resetBreaking(client);
         }
-        boolean miningObstruction = occlusionTarget != null;
         BlockPos newBlockTarget = newBlockTargets.peekFirst();
-        boolean miningNewBlock = !miningObstruction && newBlockTarget != null;
-        BlockPos target = miningObstruction ? occlusionTarget
-            : (miningNewBlock ? newBlockTarget : sessionTarget);
+        boolean miningNewBlock = newBlockTarget != null;
+        boolean miningObstruction = !miningNewBlock && occlusionTarget != null;
+        BlockPos target = miningNewBlock ? newBlockTarget
+            : (miningObstruction ? occlusionTarget : sessionTarget);
         BlockState state = client.world.getBlockState(target);
         if (state.isAir()) {
             resetBreaking(client);
@@ -334,6 +335,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             resetBreaking(client);
             if (miningNewBlock) {
                 finishNewBlockTarget(target);
+                if (target.equals(occlusionTarget)) occlusionTarget = null;
                 client.player.sendMessage(Text.literal(
                     "Auto MineVN: Bỏ qua block mới không an toàn: " + hazard), true);
                 return;
@@ -451,8 +453,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
             // Never tunnel through blocks outside the user's selected region.
             if (AREA.contains(blocker)
                     && !blockerState.isAir()
-                    && blocker.getY() >= sessionTarget.getY()
-                    && !blocker.equals(sessionTarget)) {
+                    && blocker.getY() >= target.getY()
+                    && !blocker.equals(target)) {
                 occlusionTarget = blocker;
             }
             resetBreaking(client);
