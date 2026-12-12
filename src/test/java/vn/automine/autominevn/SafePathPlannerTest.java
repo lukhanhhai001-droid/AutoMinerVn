@@ -96,4 +96,19 @@ class SafePathPlannerTest {
             largeArea, start, goal, pos -> true, (from, to) -> true
         ).isEmpty());
     }
+
+    @Test
+    void doesNotTreatIntegerCoordinateWraparoundAsAdjacent() {
+        AreaSelection extreme = new AreaSelection();
+        extreme.setFirst(new BlockPos(Integer.MIN_VALUE, 5, 0));
+        extreme.setSecond(new BlockPos(Integer.MAX_VALUE, 5, 0));
+
+        assertTrue(SafePathPlanner.findPath(
+            extreme,
+            new BlockPos(Integer.MAX_VALUE, 5, 0),
+            new BlockPos(Integer.MIN_VALUE, 5, 0),
+            pos -> true
+        ).isEmpty());
+    }
+
 }
