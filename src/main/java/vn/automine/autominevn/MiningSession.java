@@ -29,8 +29,12 @@ public final class MiningSession {
             statusMessage = "Khu vực chưa hợp lệ";
             return;
         }
-        area = selection;
-        total = SerpentinePlanner.size(selection);
+        // Snapshot both corners so later selection edits cannot mutate an active plan.
+        AreaSelection snapshot = new AreaSelection();
+        snapshot.setFirst(selection.first());
+        snapshot.setSecond(selection.second());
+        area = snapshot;
+        total = SerpentinePlanner.size(snapshot);
         completed = 0;
         retriesForCurrent = 0;
         state = State.RUNNING;
