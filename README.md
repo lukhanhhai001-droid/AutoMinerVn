@@ -21,7 +21,7 @@ Có thể đổi phím trong **Options → Controls → Auto MineVN**.
 - Chỉ xử lý block nằm trong vùng đã chọn, trong tầm tương tác bình thường và đang được ngắm trúng.
 - Tự tìm công cụ phù hợp nhất trong 9 ô hotbar dựa trên khả năng đào và độ bền còn lại; tạm dừng nếu không có công cụ phù hợp đủ bền.
 - Chờ thay đổi block từ world trước khi tăng tiến độ; có timeout và giới hạn thử lại.
-- Tạm dừng khi phát hiện nước/dung nham sát block mục tiêu; kiểm tra vị trí đứng có khoảng trống ở chân/đầu, không có chất lỏng và có mặt đỡ bên dưới.
+- Tạm dừng khi phát hiện nước/dung nham sát block mục tiêu hoặc block có trọng lực (như cát/sỏi) phía trên mục tiêu trong phạm vi kiểm tra; kiểm tra vị trí đứng có khoảng trống ở chân/đầu, không có chất lỏng và có mặt đỡ bên dưới.
 - Tùy chọn chờ item entity gần block vừa đào tối đa 40 tick.
 - Chọn lại B1/B2 hoặc dừng sẽ xóa trạng thái chờ nhặt cũ để không mang tiến độ của phiên trước sang phiên mới.
 - Thông báo trạng thái và phần trăm tiến độ trên action bar.
