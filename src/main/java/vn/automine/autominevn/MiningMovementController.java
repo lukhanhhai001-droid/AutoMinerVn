@@ -19,6 +19,8 @@ public final class MiningMovementController {
     private final RouteFollower follower = new RouteFollower();
     private BlockPos plannedTarget;
     private BlockPos lastConfirmedPosition;
+    private int ticksWithoutWaypointProgress;
+    private static final int MOVEMENT_TIMEOUT_TICKS = 80;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
         if (client == null || client.player == null || client.world == null
@@ -60,6 +62,7 @@ public final class MiningMovementController {
             }
             plannedTarget = target.toImmutable();
             lastConfirmedPosition = feet.toImmutable();
+            ticksWithoutWaypointProgress = 0;
         }
 
         if (feet.equals(follower.nextWaypoint())) {
@@ -69,6 +72,7 @@ public final class MiningMovementController {
                 return Result.BLOCKED;
             }
             lastConfirmedPosition = feet.toImmutable();
+            ticksWithoutWaypointProgress = 0;
         } else if (lastConfirmedPosition != null && !feet.equals(lastConfirmedPosition)) {
             // The player was displaced or movement did not land on the expected tile.
             stop(client);
@@ -93,6 +97,11 @@ public final class MiningMovementController {
         float yaw = (float)(MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
         client.player.setYaw(yaw);
         client.player.setPitch(0.0F);
+        if (++ticksWithoutWaypointProgress >= MOVEMENT_TIMEOUT_TICKS) {
+            stop(client);
+            clear();
+            return Result.BLOCKED;
+        }
         client.options.forwardKey.setPressed(true);
         return Result.MOVING;
     }
@@ -107,5 +116,6 @@ public final class MiningMovementController {
         follower.clear();
         plannedTarget = null;
         lastConfirmedPosition = null;
+        ticksWithoutWaypointProgress = 0;
     }
 }
