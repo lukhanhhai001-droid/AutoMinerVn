@@ -62,7 +62,28 @@ public final class SafePathPlanner {
         if (start.getY() != goal.getY() || !area.contains(start) || !area.contains(goal)) {
             return Optional.empty();
         }
+        return findPathWithinBounds(start, goal,
+            area.minX(), area.maxX(), area.minZ(), area.maxZ(), isSafe, canStep);
+    }
 
+    /**
+     * Finds a same-level route inside a bounded rectangle. Used for approaching
+     * a selected target when the player starts outside the mining cuboid.
+     */
+    public static Optional<List<BlockPos>> findPathWithinBounds(
+        BlockPos start, BlockPos goal,
+        int minX, int maxX, int minZ, int maxZ,
+        Predicate<BlockPos> isSafe,
+        BiPredicate<BlockPos, BlockPos> canStep
+    ) {
+        if (start == null || goal == null || isSafe == null || canStep == null
+                || start.getY() != goal.getY()
+                || start.getX() < minX || start.getX() > maxX
+                || start.getZ() < minZ || start.getZ() > maxZ
+                || goal.getX() < minX || goal.getX() > maxX
+                || goal.getZ() < minZ || goal.getZ() > maxZ) {
+            return Optional.empty();
+        }
         BlockPos origin = start.toImmutable();
         BlockPos destination = goal.toImmutable();
         if (!isSafe.test(origin) || !isSafe.test(destination)) return Optional.empty();
@@ -83,7 +104,8 @@ public final class SafePathPlanner {
                 if (nextX < Integer.MIN_VALUE || nextX > Integer.MAX_VALUE
                         || nextZ < Integer.MIN_VALUE || nextZ > Integer.MAX_VALUE) continue;
                 BlockPos next = new BlockPos((int) nextX, current.getY(), (int) nextZ);
-                if (!area.contains(next) || previous.containsKey(next)
+                if (nextX < minX || nextX > maxX || nextZ < minZ || nextZ > maxZ
+                        || previous.containsKey(next)
                         || !isSafe.test(next) || !canStep.test(current, next)) continue;
 
                 // Never exceed the configured search budget, even when
