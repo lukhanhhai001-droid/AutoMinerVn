@@ -80,6 +80,11 @@ public final class SafePathPlanner {
                 if (!area.contains(next) || previous.containsKey(next)
                         || !isSafe.test(next) || !canStep.test(current, next)) continue;
 
+                // Never exceed the configured search budget, even when
+                // the current node has several unvisited neighbors.
+                if (previous.size() >= MAX_VISITED_NODES) {
+                    return Optional.empty();
+                }
                 previous.put(next, current);
                 if (next.equals(destination)) {
                     return Optional.of(reconstruct(previous, destination));
