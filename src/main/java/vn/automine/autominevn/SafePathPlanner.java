@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.function.BiPredicate;
 
 /**
  * Bounded horizontal route planner for a single walking level.
@@ -39,7 +40,23 @@ public final class SafePathPlanner {
         BlockPos goal,
         Predicate<BlockPos> isSafe
     ) {
-        if (area == null || !area.isComplete() || start == null || goal == null || isSafe == null) {
+        return findPath(area, start, goal, isSafe, (from, to) -> true);
+    }
+
+    /**
+     * Finds a path while validating each individual transition as well as
+     * each destination tile. The step predicate can reject edges that are
+     * not traversable even when both endpoint tiles are individually safe.
+     */
+    public static Optional<List<BlockPos>> findPath(
+        AreaSelection area,
+        BlockPos start,
+        BlockPos goal,
+        Predicate<BlockPos> isSafe,
+        BiPredicate<BlockPos, BlockPos> canStep
+    ) {
+        if (area == null || !area.isComplete() || start == null || goal == null
+                || isSafe == null || canStep == null) {
             return Optional.empty();
         }
         if (start.getY() != goal.getY() || !area.contains(start) || !area.contains(goal)) {
@@ -60,7 +77,8 @@ public final class SafePathPlanner {
             BlockPos current = queue.removeFirst();
             for (int[] direction : DIRECTIONS) {
                 BlockPos next = current.add(direction[0], 0, direction[1]);
-                if (!area.contains(next) || previous.containsKey(next) || !isSafe.test(next)) continue;
+                if (!area.contains(next) || previous.containsKey(next)
+                        || !isSafe.test(next) || !canStep.test(current, next)) continue;
 
                 previous.put(next, current);
                 if (next.equals(destination)) {
