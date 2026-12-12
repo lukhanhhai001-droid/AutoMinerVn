@@ -83,4 +83,17 @@ class SafePathPlannerTest {
             SafePathPlanner.findPath(area(), point, point, p -> true).orElseThrow()
         );
     }
+
+    @Test
+    void searchStopsAtConfiguredVisitedNodeLimit() {
+        AreaSelection largeArea = new AreaSelection();
+        largeArea.setFirst(new BlockPos(0, 5, 0));
+        largeArea.setSecond(new BlockPos(250, 5, 199));
+        BlockPos start = new BlockPos(0, 5, 0);
+        BlockPos goal = new BlockPos(250, 5, 199);
+
+        assertTrue(SafePathPlanner.findPath(
+            largeArea, start, goal, pos -> true, (from, to) -> false
+        ).isEmpty());
+    }
 }
