@@ -94,7 +94,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     + SESSION.completed() + "/" + SESSION.total() + ")"),
                 x, y, 0xFFFFFF);
             y += 11;
-            BlockPos target = SESSION.currentTarget();
+            BlockPos target = getActiveTarget(client);
             String layerText = target == null ? "--" : Integer.toString(target.getY());
             String blockText = SESSION.total() <= 0 ? "0/0"
                 : (Math.min(SESSION.completed() + 1, SESSION.total()) + "/" + SESSION.total());
@@ -175,8 +175,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
             if (++hudTicker >= 10) {
                 hudTicker = 0;
                 if (SESSION.state() != MiningSession.State.IDLE) {
-                    String target = SESSION.currentTarget() == null
-                        ? "--" : formatPos(SESSION.currentTarget());
+                    BlockPos activeTarget = getActiveTarget(client);
+                    String target = activeTarget == null ? "--" : formatPos(activeTarget);
                     client.player.sendMessage(Text.literal("Auto MineVN | "
                         + SESSION.progressPercent() + "% | " + SESSION.completed() + "/"
                         + SESSION.total() + " | Đích: " + target + " | "
@@ -557,6 +557,15 @@ public final class AutoMineVNClient implements ClientModInitializer {
         pendingFloorPos = null;
         floorConfirmTicks = 0;
         floorPlacementCooldown = 0;
+    }
+
+    private static BlockPos getActiveTarget(MinecraftClient client) {
+        if (occlusionTarget != null && AREA.contains(occlusionTarget)
+                && client.world != null
+                && !client.world.getBlockState(occlusionTarget).isAir()) {
+            return occlusionTarget;
+        }
+        return SESSION.currentTarget();
     }
 
     private static void registerFailure(String reason) {
