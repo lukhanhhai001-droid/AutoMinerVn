@@ -8,6 +8,9 @@
     "AutoMineVN"
   ],
   "environment": "client",
+  "mixins": [
+    "autominevn.mixins.json"
+  ],
   "entrypoints": {
     "client": [
       "vn.automine.autominevn.AutoMineVNClient"
