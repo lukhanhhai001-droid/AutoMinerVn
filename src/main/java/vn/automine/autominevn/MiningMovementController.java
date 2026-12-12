@@ -19,7 +19,7 @@ public final class MiningMovementController {
 
     private final RouteFollower follower = new RouteFollower();
     private BlockPos plannedTarget;
-    private BlockPos plannedStart;
+    private BlockPos lastConfirmedPosition;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
         if (client == null || client.player == null || client.world == null
@@ -60,13 +60,17 @@ public final class MiningMovementController {
                 return Result.NO_SAFE_ROUTE;
             }
             plannedTarget = target.toImmutable();
-            plannedStart = feet.toImmutable();
+            lastConfirmedPosition = feet.toImmutable();
         }
 
         if (feet.equals(follower.nextWaypoint())) {
-            follower.confirmReached(feet);
-        } else if (plannedStart != null && !feet.equals(plannedStart)
-                && !feet.equals(follower.nextWaypoint())) {
+            if (!follower.confirmReached(feet)) {
+                stop(client);
+                clear();
+                return Result.BLOCKED;
+            }
+            lastConfirmedPosition = feet.toImmutable();
+        } else if (lastConfirmedPosition != null && !feet.equals(lastConfirmedPosition)) {
             // The player was displaced or movement did not land on the expected tile.
             stop(client);
             clear();
@@ -103,6 +107,6 @@ public final class MiningMovementController {
     public void clear() {
         follower.clear();
         plannedTarget = null;
-        plannedStart = null;
+        lastConfirmedPosition = null;
     }
 }
