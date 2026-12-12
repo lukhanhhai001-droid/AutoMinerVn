@@ -6,9 +6,12 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.gui.DrawContext;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.BlockItem;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.Hand;
+import net.minecraft.util.ActionResult;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.text.Text;
@@ -40,6 +43,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static final MiningMovementController MOVEMENT = new MiningMovementController();
     private static BlockPos breakingPos;
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
+    private static BlockPos pendingFloorPos;
+    private static int floorConfirmTicks;
+    private static int floorPlacementCooldown;
 
     @Override
     public void onInitializeClient() {
@@ -213,9 +219,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (MiningSafetyScanner.hasMissingGround(
                 client.world, client.player.getBlockPos(), client.player.isOnGround())) {
             resetBreaking(client);
-            SESSION.togglePause();
-            client.player.sendMessage(Text.literal(
-                "Auto MineVN: Tạm dừng — không phát hiện mặt đỡ an toàn dưới chân."), false);
+            if (!tickFloorPlacement(client)) {
+                SESSION.togglePause();
+                client.player.sendMessage(Text.literal(
+                    "Auto MineVN: Tạm dừng — không thể đặt nền an toàn trong vùng đã chọn."), false);
+            }
             return;
         }
 
@@ -295,6 +303,77 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
     }
 
+    /**
+     * Places one ordinary block beneath the player only when both the target
+     * cell and clicked support cell are inside the selected cuboid. Mining
+     * remains paused until the world confirms the placed block.
+     */
+    private static boolean tickFloorPlacement(MinecraftClient client) {
+        if (client.interactionManager == null || !client.player.isOnGround()) return false;
+        if (floorPlacementCooldown > 0) {
+            floorPlacementCooldown--;
+            return true;
+        }
+
+        if (pendingFloorPos != null) {
+            BlockState placed = client.world.getBlockState(pendingFloorPos);
+            if (!placed.isAir() && placed.getFluidState().isEmpty()
+                    && !placed.getCollisionShape(client.world, pendingFloorPos).isEmpty()) {
+                pendingFloorPos = null;
+                floorConfirmTicks = 0;
+                return true;
+            }
+            if (++floorConfirmTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
+                pendingFloorPos = null;
+                floorConfirmTicks = 0;
+                floorPlacementCooldown = 20;
+                return false;
+            }
+            return true;
+        }
+
+        BlockPos placePos = client.player.getBlockPos().down();
+        BlockPos supportPos = placePos.down();
+        if (!AREA.contains(placePos) || !AREA.contains(supportPos)) return false;
+
+        BlockState replaceState = client.world.getBlockState(placePos);
+        BlockState supportState = client.world.getBlockState(supportPos);
+        if (!replaceState.isReplaceable() || !replaceState.getFluidState().isEmpty()
+                || client.world.getBlockEntity(placePos) != null
+                || !supportState.getFluidState().isEmpty()
+                || supportState.getCollisionShape(client.world, supportPos).isEmpty()) {
+            return false;
+        }
+
+        int slot = -1;
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = client.player.getInventory().getStack(i);
+            if (stack.getItem() instanceof BlockItem blockItem) {
+                BlockState candidate = blockItem.getBlock().getDefaultState();
+                if (!candidate.isAir() && candidate.getFluidState().isEmpty()
+                        && !candidate.getCollisionShape(client.world, placePos).isEmpty()) {
+                    slot = i;
+                    break;
+                }
+            }
+        }
+        if (slot < 0) return false;
+
+        client.player.getInventory().setSelectedSlot(slot);
+        Vec3d hitPos = new Vec3d(placePos.getX() + 0.5,
+            supportPos.getY() + 1.0, placePos.getZ() + 0.5);
+        BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, supportPos, false);
+        ActionResult result = client.interactionManager.interactBlock(
+            client.player, Hand.MAIN_HAND, hit);
+        if (result.isAccepted()) {
+            pendingFloorPos = placePos.toImmutable();
+            floorConfirmTicks = 0;
+            return true;
+        }
+        floorPlacementCooldown = 20;
+        return false;
+    }
+
     private static void beginPickupWait(BlockPos minedPos) {
         if (!pickupEnabled) {
             SESSION.markCurrentMined();
@@ -350,6 +429,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static void clearPendingPickup() {
         pendingPickupPos = null;
         pickupWaitTicks = 0;
+        pendingFloorPos = null;
+        floorConfirmTicks = 0;
+        floorPlacementCooldown = 0;
     }
 
     private static void registerFailure(String reason) {
