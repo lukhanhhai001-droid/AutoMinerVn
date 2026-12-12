@@ -66,6 +66,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         KeyBinding.Category category =
             KeyBinding.Category.create(Identifier.of("autominevn", "controls"));
+        KeyBinding openMenu = KeyBindingHelper.registerKeyBinding(
+            new KeyBinding("key.autominevn.open_menu", GLFW.GLFW_KEY_M, category));
         KeyBinding selectB1 = KeyBindingHelper.registerKeyBinding(
             new KeyBinding("key.autominevn.select_b1", GLFW.GLFW_KEY_G, category));
         KeyBinding selectB2 = KeyBindingHelper.registerKeyBinding(
@@ -83,10 +85,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
             int x = 8;
             int y = 8;
-            int panelWidth = 210;
-            int panelHeight = SESSION.state() == MiningSession.State.IDLE ? 70 : 126;
-            drawContext.fill(x - 4, y - 4, x + panelWidth, y + panelHeight,
-                0x99000000);
             drawContext.drawTextWithShadow(client.textRenderer,
                 Text.literal("AUTO MINEVN"), x, y, 0x55FFFF);
             y += 12;
@@ -130,6 +128,15 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.world == null) return;
+            while (openMenu.wasPressed()) {
+                client.setScreen(new AutoMineVNMenuScreen(
+                    () -> selectCorner(client, true),
+                    () -> selectCorner(client, false),
+                    () -> toggleMining(client),
+                    () -> stopMining(client),
+                    () -> togglePickup(client)
+                ));
+            }
             while (selectB1.wasPressed()) {
                 resetBreaking(client);
                 clearPendingPickup();
