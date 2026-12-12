@@ -136,7 +136,7 @@ public final class MiningSafetyScanner {
 
     /** Safe cardinal step used while approaching a target from outside the cuboid. */
     public static boolean isSafeWalkingStep(World world, BlockPos from, BlockPos to) {
-        if (from == null || to == null || from.getY() != to.getY()) return false;
+        if (from == null || to == null || Math.abs((long)from.getY() - to.getY()) > 1L) return false;
         long dx = Math.abs((long) from.getX() - to.getX());
         long dz = Math.abs((long) from.getZ() - to.getZ());
         return dx + dz == 1L
@@ -145,13 +145,14 @@ public final class MiningSafetyScanner {
     }
 
     /**
-     * Plans a same-height safe route from any nearby starting position.
+     * Plans a safe route from any nearby starting position, including one-block slopes.
      * Search is bounded to a corridor around start and goal and capped by
      * SafePathPlanner.MAX_VISITED_NODES.
      */
     public static Optional<List<BlockPos>> findSafePathFromAnywhere(
             World world, BlockPos start, BlockPos goal) {
-        if (world == null || start == null || goal == null || start.getY() != goal.getY()) {
+        if (world == null || start == null || goal == null
+                || Math.abs((long)start.getY() - goal.getY()) > 64L) {
             return Optional.empty();
         }
         int margin = 8;
