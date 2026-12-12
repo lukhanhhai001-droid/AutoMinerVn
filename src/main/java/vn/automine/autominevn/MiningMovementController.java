@@ -24,6 +24,7 @@ public final class MiningMovementController {
     private double lastProgressZ;
     private static final int MOVEMENT_TIMEOUT_TICKS = 120;
     private static final double PROGRESS_EPSILON_SQUARED = 0.0025;
+    private static final double WAYPOINT_CENTER_EPSILON_SQUARED = 0.035;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
         if (client == null || client.player == null || client.world == null
@@ -102,6 +103,23 @@ public final class MiningMovementController {
         }
 
         if (feet.equals(expectedWaypoint)) {
+            // Do not advance as soon as the player's bounding box crosses the
+            // block border. Center on the waypoint first so turns and layer
+            // transitions start from a predictable position.
+            double centerDx = expectedWaypoint.getX() + 0.5 - client.player.getX();
+            double centerDz = expectedWaypoint.getZ() + 0.5 - client.player.getZ();
+            if (centerDx * centerDx + centerDz * centerDz
+                    > WAYPOINT_CENTER_EPSILON_SQUARED) {
+                float centerYaw = (float)(MathHelper.atan2(centerDz, centerDx)
+                    * (180.0 / Math.PI)) - 90.0F;
+                float centerDelta = MathHelper.wrapDegrees(centerYaw - client.player.getYaw());
+                client.player.setYaw(client.player.getYaw()
+                    + MathHelper.clamp(centerDelta, -22.0F, 22.0F));
+                client.options.forwardKey.setPressed(Math.abs(centerDelta) <= 12.0F);
+                client.options.sprintKey.setPressed(false);
+                return Result.MOVING;
+            }
+            stop(client);
             if (!follower.confirmReached(feet)) {
                 stop(client);
                 clear();
@@ -139,10 +157,10 @@ public final class MiningMovementController {
         double dz = next.getZ() + 0.5 - client.player.getZ();
         float yaw = (float)(MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
         float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
-        float yawStep = MathHelper.clamp(yawDelta, -18.0F, 18.0F);
+        float yawStep = MathHelper.clamp(yawDelta, -22.0F, 22.0F);
         client.player.setYaw(client.player.getYaw() + yawStep);
         client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 5.0F));
-        if (Math.abs(yawDelta) > 30.0F) {
+        if (Math.abs(yawDelta) > 5.0F) {
             client.options.forwardKey.setPressed(false);
             return Result.MOVING;
         }
@@ -174,7 +192,7 @@ public final class MiningMovementController {
     private static boolean isAdjacentStandingTile(BlockPos feet, BlockPos target) {
         int dx = Math.abs(feet.getX() - target.getX());
         int dz = Math.abs(feet.getZ() - target.getZ());
-        return feet.getY() == target.getY() + 1 && dx + dz == 1;
+        return feet.getY() == target.getY() && dx + dz == 1;
     }
 
     public void stop(MinecraftClient client) {
