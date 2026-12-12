@@ -14,7 +14,7 @@ public final class RouteFollower {
     private int nextIndex;
 
     /**
-     * Installs only a contiguous horizontal route. Invalid routes clear the
+     * Installs a contiguous route of cardinal steps, including one-block slopes. Invalid routes clear the
      * old route and return false, preventing a caller from following malformed
      * or vertically discontinuous waypoints.
      */
@@ -38,7 +38,8 @@ public final class RouteFollower {
             long dx = Math.abs((long) from.getX() - to.getX());
             long dz = Math.abs((long) from.getZ() - to.getZ());
             long distance = dx + dz;
-            if (from.getY() != to.getY() || distance != 1L) {
+            long dy = Math.abs((long) from.getY() - to.getY());
+            if (dy > 1L || distance != 1L) {
                 clear();
                 return false;
             }
