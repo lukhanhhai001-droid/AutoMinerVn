@@ -42,6 +42,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static boolean startedBreaking;
     private static final MiningMovementController MOVEMENT = new MiningMovementController();
     private static BlockPos breakingPos;
+    // Temporary in-area block that physically occludes the current serpentine target.
+    private static BlockPos occlusionTarget;
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
     private static BlockPos pendingFloorPos;
     private static int floorConfirmTicks;
@@ -238,20 +240,34 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     private static void tickMining(MinecraftClient client) {
         if (client.interactionManager == null || failureCooldownTicks > 0) return;
-        BlockPos target = SESSION.currentTarget();
-        if (target == null) {
+        BlockPos sessionTarget = SESSION.currentTarget();
+        if (sessionTarget == null) {
             resetBreaking(client);
             return;
         }
-        if (!AREA.contains(target)) {
+        if (!AREA.contains(sessionTarget)) {
             resetBreaking(client);
             registerFailure("Mục tiêu nằm ngoài vùng đã chọn");
             return;
         }
 
+        // If a temporary obstruction was removed or changed to air, resume the
+        // original serpentine target immediately without advancing its progress.
+        if (occlusionTarget != null && (occlusionTarget.equals(sessionTarget)
+                || !AREA.contains(occlusionTarget)
+                || client.world.getBlockState(occlusionTarget).isAir())) {
+            occlusionTarget = null;
+            resetBreaking(client);
+        }
+        boolean miningObstruction = occlusionTarget != null;
+        BlockPos target = miningObstruction ? occlusionTarget : sessionTarget;
         BlockState state = client.world.getBlockState(target);
         if (state.isAir()) {
             resetBreaking(client);
+            if (miningObstruction) {
+                occlusionTarget = null;
+                return;
+            }
             beginPickupWait(target);
             return;
         }
@@ -283,7 +299,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
         BlockPos headBlock = feetBlock.up();
         if (target.equals(feetBlock) || target.equals(headBlock)) {
             resetBreaking(client);
-            SESSION.skipCurrent("Bỏ qua block đang chiếm vị trí người chơi");
+            if (miningObstruction) {
+                occlusionTarget = null;
+            } else {
+                SESSION.skipCurrent("Bỏ qua block đang chiếm vị trí người chơi");
+            }
             return;
         }
 
@@ -333,10 +353,23 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // Raycast with the vanilla interaction reach; never extend block reach.
         double reach = client.player.getBlockInteractionRange();
         HitResult hit = client.player.raycast(reach, 1.0F, false);
-        if (!(hit instanceof BlockHitResult blockHit)
-                || !blockHit.getBlockPos().equals(target)) {
+        if (!(hit instanceof BlockHitResult blockHit)) {
             // Keep correcting the view on the next tick instead of marking a
             // valid adjacent target as failed after a single edge-grazing ray.
+            resetBreaking(client);
+            return;
+        }
+        if (!blockHit.getBlockPos().equals(target)) {
+            BlockPos blocker = blockHit.getBlockPos().toImmutable();
+            BlockState blockerState = client.world.getBlockState(blocker);
+            // Mine only a real obstruction that belongs to the selected cuboid.
+            // Never tunnel through blocks outside the user's selected region.
+            if (!miningObstruction && AREA.contains(blocker)
+                    && !blockerState.isAir()
+                    && blocker.getY() >= sessionTarget.getY()
+                    && !blocker.equals(sessionTarget)) {
+                occlusionTarget = blocker;
+            }
             resetBreaking(client);
             return;
         }
@@ -359,6 +392,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
             waitForServerTicks++;
             if (client.world.getBlockState(target).isAir()) {
                 resetBreaking(client);
+                if (miningObstruction) {
+                    occlusionTarget = null;
+                    return;
+                }
                 beginPickupWait(target);
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
                 resetBreaking(client);
@@ -491,6 +528,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     }
 
     private static void clearPendingPickup() {
+        occlusionTarget = null;
         pendingPickupPos = null;
         pickupWaitTicks = 0;
         pendingFloorPos = null;
