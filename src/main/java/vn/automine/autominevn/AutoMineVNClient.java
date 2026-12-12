@@ -3,7 +3,6 @@ package vn.automine.autominevn;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.gui.DrawContext;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.BlockState;
@@ -12,18 +11,14 @@ import net.minecraft.entity.ItemEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
-import net.minecraft.util.ActionResult;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Area selection, session controls, guarded single-block mining and conservative
@@ -210,7 +205,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         });
     }
 
-    private static void selectCorner(MinecraftClient client, boolean first) {
+    public static net.minecraft.client.gui.screen.Screen createConfigScreen(net.minecraft.client.gui.screen.Screen parent) {\n        MinecraftClient client = MinecraftClient.getInstance();\n        return new AutoMineVNMenuScreen(\n            () -> selectCorner(client, true),\n            () -> selectCorner(client, false),\n            () -> toggleMining(client),\n            () -> stopMining(client),\n            () -> togglePickup(client)\n        );\n    }\n\n    private static void selectCorner(MinecraftClient client, boolean first) {
         if (client.player == null) return;
         resetBreaking(client);
         clearPendingPickup();
