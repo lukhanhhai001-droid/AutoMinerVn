@@ -76,7 +76,13 @@ public final class SafePathPlanner {
         while (!queue.isEmpty() && previous.size() <= MAX_VISITED_NODES) {
             BlockPos current = queue.removeFirst();
             for (int[] direction : DIRECTIONS) {
-                BlockPos next = current.add(direction[0], 0, direction[1]);
+                // BlockPos.add uses int arithmetic; reject a step that would
+                // wrap across the world's coordinate integer boundary.
+                long nextX = (long) current.getX() + direction[0];
+                long nextZ = (long) current.getZ() + direction[1];
+                if (nextX < Integer.MIN_VALUE || nextX > Integer.MAX_VALUE
+                        || nextZ < Integer.MIN_VALUE || nextZ > Integer.MAX_VALUE) continue;
+                BlockPos next = new BlockPos((int) nextX, current.getY(), (int) nextZ);
                 if (!area.contains(next) || previous.containsKey(next)
                         || !isSafe.test(next) || !canStep.test(current, next)) continue;
 
