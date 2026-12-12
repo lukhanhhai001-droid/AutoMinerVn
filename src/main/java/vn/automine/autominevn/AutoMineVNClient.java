@@ -162,15 +162,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        ItemStack heldTool = client.player.getMainHandStack();
-        if (heldTool.isDamageable()) {
-            int remaining = heldTool.getMaxDamage() - heldTool.getDamage();
-            if (remaining <= 2) {
-                resetBreaking(client);
-                SESSION.togglePause();
-                client.player.sendMessage(Text.literal("Auto MineVN: Tạm dừng — công cụ sắp hỏng. Hãy đổi công cụ rồi nhấn J."), false);
-                return;
-            }
+        if (!ensureSuitableTool(client, state)) {
+            resetBreaking(client);
+            SESSION.togglePause();
+            client.player.sendMessage(Text.literal(
+                "Auto MineVN: Tạm dừng — không có công cụ phù hợp còn đủ độ bền trong thanh công cụ."), false);
+            return;
         }
 
         BlockPos feetBlock = BlockPos.ofFloored(client.player.getX(),
@@ -287,3 +284,4 @@ public final class AutoMineVNClient implements ClientModInitializer {
         return pos.getX() + ", " + pos.getY() + ", " + pos.getZ();
     }
 }
+
