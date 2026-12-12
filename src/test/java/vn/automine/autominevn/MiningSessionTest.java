@@ -109,4 +109,36 @@ class MiningSessionTest {
         session.togglePause();
         assertEquals(new BlockPos(3, 5, 7), session.currentTarget());
     }
+
+    @Test
+    void confirmedMiningResetsRetryCounterForNextBlock() {
+        AreaSelection area = new AreaSelection();
+        area.setFirst(new BlockPos(0, 0, 0));
+        area.setSecond(new BlockPos(1, 0, 0));
+        MiningSession session = new MiningSession();
+        session.start(area);
+
+        assertTrue(session.markCurrentFailed("temporary"));
+        assertEquals(1, session.retriesForCurrent());
+        session.markCurrentMined();
+
+        assertEquals(1, session.completed());
+        assertEquals(0, session.retriesForCurrent());
+        assertEquals(new BlockPos(1, 0, 0), session.currentTarget());
+    }
+
+    @Test
+    void failureNeverAdvancesTheCurrentTarget() {
+        AreaSelection area = new AreaSelection();
+        area.setFirst(new BlockPos(4, 2, 7));
+        area.setSecond(new BlockPos(4, 2, 7));
+        MiningSession session = new MiningSession();
+        session.start(area);
+        BlockPos expected = new BlockPos(4, 2, 7);
+
+        assertTrue(session.markCurrentFailed("not confirmed"));
+        assertEquals(expected, session.currentTarget());
+        assertEquals(0, session.completed());
+    }
+
 }
