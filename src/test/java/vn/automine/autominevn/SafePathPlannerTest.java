@@ -1,0 +1,66 @@
+package vn.automine.autominevn;
+
+import net.minecraft.util.math.BlockPos;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class SafePathPlannerTest {
+    private AreaSelection area() {
+        AreaSelection area = new AreaSelection();
+        area.setFirst(new BlockPos(0, 5, 0));
+        area.setSecond(new BlockPos(4, 5, 4));
+        return area;
+    }
+
+    @Test
+    void findsShortestPathAroundBlockedTile() {
+        AreaSelection area = area();
+        BlockPos start = new BlockPos(0, 5, 2);
+        BlockPos goal = new BlockPos(4, 5, 2);
+        Set<BlockPos> blocked = Set.of(new BlockPos(2, 5, 2));
+
+        List<BlockPos> path = SafePathPlanner.findPath(
+            area, start, goal, pos -> !blocked.contains(pos)
+        ).orElseThrow();
+
+        assertEquals(start, path.get(0));
+        assertEquals(goal, path.get(path.size() - 1));
+        assertFalse(path.contains(new BlockPos(2, 5, 2)));
+        assertEquals(6, path.size());
+        assertTrue(path.stream().allMatch(area::contains));
+    }
+
+    @Test
+    void rejectsGoalOutsideSelectionOrDifferentHeight() {
+        AreaSelection area = area();
+        BlockPos start = new BlockPos(0, 5, 0);
+
+        assertTrue(SafePathPlanner.findPath(area, start, new BlockPos(5, 5, 0), p -> true).isEmpty());
+        assertTrue(SafePathPlanner.findPath(area, start, new BlockPos(4, 4, 0), p -> true).isEmpty());
+    }
+
+    @Test
+    void returnsEmptyWhenNoSafeRouteExists() {
+        AreaSelection area = area();
+        BlockPos start = new BlockPos(0, 5, 2);
+        BlockPos goal = new BlockPos(4, 5, 2);
+
+        assertTrue(SafePathPlanner.findPath(
+            area, start, goal,
+            pos -> pos.getZ() != 2
+        ).isEmpty());
+    }
+
+    @Test
+    void sameStartAndGoalReturnsSinglePosition() {
+        BlockPos point = new BlockPos(1, 5, 1);
+        assertEquals(
+            List.of(point),
+            SafePathPlanner.findPath(area(), point, point, p -> true).orElseThrow()
+        );
+    }
+}
