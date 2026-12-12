@@ -287,11 +287,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        // Aim slightly below the geometric center so the ray intersects the
-        // target's side face at the player's same block level, rather than
-        // grazing the top edge and appearing to mine downward from above.
+        // Aim low on the side face. Aiming near the block center made the
+        // ray enter near the upper edge when the player stood beside it,
+        // often hitting the block above instead of the adjacent target.
         Vec3d center = new Vec3d(
-            target.getX() + 0.5, target.getY() + 0.35, target.getZ() + 0.5
+            target.getX() + 0.5, target.getY() + 0.10, target.getZ() + 0.5
         );
         boolean standingNextToTarget =
             Math.abs(client.player.getBlockPos().getX() - target.getX())
@@ -335,8 +335,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
         HitResult hit = client.player.raycast(reach, 1.0F, false);
         if (!(hit instanceof BlockHitResult blockHit)
                 || !blockHit.getBlockPos().equals(target)) {
+            // Keep correcting the view on the next tick instead of marking a
+            // valid adjacent target as failed after a single edge-grazing ray.
             resetBreaking(client);
-            registerFailure("Không ngắm trúng block mục tiêu");
             return;
         }
 
