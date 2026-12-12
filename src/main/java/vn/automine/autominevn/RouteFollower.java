@@ -35,9 +35,10 @@ public final class RouteFollower {
         for (int i = 1; i < copy.size(); i++) {
             BlockPos from = copy.get(i - 1);
             BlockPos to = copy.get(i);
-            int distance = Math.abs(from.getX() - to.getX())
-                + Math.abs(from.getZ() - to.getZ());
-            if (from.getY() != to.getY() || distance != 1) {
+            long dx = Math.abs((long) from.getX() - to.getX());
+            long dz = Math.abs((long) from.getZ() - to.getZ());
+            long distance = dx + dz;
+            if (from.getY() != to.getY() || distance != 1L) {
                 clear();
                 return false;
             }
