@@ -29,6 +29,25 @@ class MiningSessionTest {
     }
 
     @Test
+    void invalidRestartClearsOldProgressAndTarget() {
+        AreaSelection valid = new AreaSelection();
+        valid.setFirst(new BlockPos(0, 2, 0));
+        valid.setSecond(new BlockPos(1, 2, 0));
+        MiningSession session = new MiningSession();
+        session.start(valid);
+        session.markCurrentMined();
+        assertEquals(50, session.progressPercent());
+
+        session.start(new AreaSelection());
+
+        assertEquals(MiningSession.State.ERROR, session.state());
+        assertEquals(0, session.total());
+        assertEquals(0, session.completed());
+        assertEquals(0, session.progressPercent());
+        assertNull(session.currentTarget());
+    }
+
+    @Test
     void activePlanUsesSnapshotOfSelectedCorners() {
         AreaSelection area = new AreaSelection();
         area.setFirst(new BlockPos(0, 2, 0));
