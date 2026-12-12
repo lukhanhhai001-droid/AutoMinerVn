@@ -14,7 +14,7 @@ class RouteFollowerTest {
         BlockPos start = new BlockPos(0, 5, 0);
         BlockPos middle = new BlockPos(1, 5, 0);
         BlockPos goal = new BlockPos(2, 5, 0);
-        follower.setRoute(List.of(start, middle, goal));
+        assertTrue(follower.setRoute(List.of(start, middle, goal)));
 
         assertEquals(middle, follower.nextWaypoint());
         assertFalse(follower.confirmReached(goal));
@@ -29,7 +29,7 @@ class RouteFollowerTest {
     @Test
     void singlePositionRouteIsAlreadyComplete() {
         RouteFollower follower = new RouteFollower();
-        follower.setRoute(List.of(new BlockPos(3, 5, 3)));
+        assertTrue(follower.setRoute(List.of(new BlockPos(3, 5, 3))));
 
         assertTrue(follower.hasRoute());
         assertTrue(follower.isComplete());
@@ -39,14 +39,28 @@ class RouteFollowerTest {
     @Test
     void emptyOrNullRouteClearsFollower() {
         RouteFollower follower = new RouteFollower();
-        follower.setRoute(List.of(new BlockPos(0, 5, 0), new BlockPos(1, 5, 0)));
-        follower.setRoute(List.of());
+        assertTrue(follower.setRoute(List.of(new BlockPos(0, 5, 0), new BlockPos(1, 5, 0))));
+        assertTrue(follower.setRoute(List.of()));
 
         assertFalse(follower.hasRoute());
         assertFalse(follower.isComplete());
         assertNull(follower.nextWaypoint());
 
-        follower.setRoute(null);
+        assertFalse(follower.setRoute(null));
+        assertFalse(follower.hasRoute());
+    }
+
+    @Test
+    void rejectsNonAdjacentOrVerticalWaypoints() {
+        RouteFollower follower = new RouteFollower();
+        assertFalse(follower.setRoute(List.of(
+            new BlockPos(0, 5, 0), new BlockPos(2, 5, 0)
+        )));
+        assertFalse(follower.hasRoute());
+
+        assertFalse(follower.setRoute(List.of(
+            new BlockPos(0, 5, 0), new BlockPos(0, 6, 0)
+        )));
         assertFalse(follower.hasRoute());
     }
 }
