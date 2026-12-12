@@ -1,0 +1,56 @@
+package vn.automine.autominevn;
+
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.text.Text;
+
+/** Simple in-game control menu opened by sneak + right-click. */
+public final class AutoMineVNMenuScreen extends Screen {
+    private final Runnable selectB1;
+    private final Runnable selectB2;
+    private final Runnable runPause;
+    private final Runnable stop;
+    private final Runnable pickup;
+
+    public AutoMineVNMenuScreen(Runnable selectB1, Runnable selectB2,
+                                Runnable runPause, Runnable stop, Runnable pickup) {
+        super(Text.literal("Auto MineVN"));
+        this.selectB1 = selectB1;
+        this.selectB2 = selectB2;
+        this.runPause = runPause;
+        this.stop = stop;
+        this.pickup = pickup;
+    }
+
+    @Override
+    protected void init() {
+        int center = this.width / 2;
+        int top = this.height / 2 - 76;
+        int width = 190;
+        int x = center - width / 2;
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Chọn góc B1"), b -> selectB1.run())
+            .dimensions(x, top, width, 20).build());
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Chọn góc B2"), b -> selectB2.run())
+            .dimensions(x, top + 25, width, 20).build());
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Chạy / Tạm dừng"), b -> runPause.run())
+            .dimensions(x, top + 50, width, 20).build());
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Dừng"), b -> stop.run())
+            .dimensions(x, top + 75, width, 20).build());
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Bật / Tắt nhặt đồ"), b -> pickup.run())
+            .dimensions(x, top + 100, width, 20).build());
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Đóng"), b -> this.close())
+            .dimensions(x, top + 125, width, 20).build());
+    }
+
+    @Override
+    public void render(net.minecraft.client.gui.DrawContext context, int mouseX,
+                       int mouseY, float delta) {
+        this.renderBackground(context, mouseX, mouseY, delta);
+        context.drawCenteredTextWithShadow(this.textRenderer, this.title,
+            this.width / 2, this.height / 2 - 100, 0x55FFFF);
+        super.render(context, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public boolean shouldPause() { return false; }
+}
