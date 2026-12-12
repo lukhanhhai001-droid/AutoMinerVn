@@ -21,6 +21,15 @@ public final class MiningSafetyScanner {
      * the target, or null when the immediate six-block neighborhood is clear.
      */
     public static String inspectTarget(World world, BlockPos target) {
+        if (world == null || target == null) return "Không thể kiểm tra block mục tiêu";
+
+        BlockState targetState = world.getBlockState(target);
+        if (!targetState.getFluidState().isEmpty()) {
+            return "Mục tiêu là chất lỏng, bỏ qua để tránh rủi ro";
+        }
+        if (world.getBlockEntity(target) != null) {
+            return "Mục tiêu có dữ liệu khối (rương/máy móc), bỏ qua để bảo vệ vật phẩm";
+        }
         // Falling blocks directly above the target can drop into the mined space.
         // Scan a short vertical column only; do not load chunks or inspect distant terrain.
         for (int offset = 1; offset <= 4; offset++) {
