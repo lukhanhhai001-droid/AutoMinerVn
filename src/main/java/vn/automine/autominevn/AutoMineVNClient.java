@@ -105,7 +105,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 x, y, 0xDDDDDD);
             y += 11;
             drawContext.drawTextWithShadow(client.textRenderer,
-                Text.literal("J: Chạy/Tạm dừng   K: Dừng   P: Nhặt"),
+                Text.literal("J: Chạy/Tạm dừng thủ công   K: Dừng   P: Nhặt"),
                 x, y, 0xAAAAAA);
         });
 
@@ -259,8 +259,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         String hazard = MiningSafetyScanner.inspectTarget(client.world, target);
         if (hazard != null) {
             resetBreaking(client);
-            SESSION.togglePause();
-            client.player.sendMessage(Text.literal("Auto MineVN: Tạm dừng — " + hazard + "."), false);
+            registerFailure("Tạm thời bỏ qua mục tiêu nguy hiểm: " + hazard);
             return;
         }
 
@@ -268,18 +267,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 client.world, client.player.getBlockPos(), client.player.isOnGround())) {
             resetBreaking(client);
             if (!tickFloorPlacement(client)) {
-                SESSION.togglePause();
-                client.player.sendMessage(Text.literal(
-                    "Auto MineVN: Tạm dừng — không thể đặt nền an toàn trong vùng đã chọn."), false);
+                registerFailure("Chưa thể đặt nền an toàn; sẽ tự thử lại");
             }
             return;
         }
 
         if (!ensureSuitableTool(client, state)) {
             resetBreaking(client);
-            SESSION.togglePause();
-            client.player.sendMessage(Text.literal(
-                "Auto MineVN: Tạm dừng — không có công cụ phù hợp còn đủ độ bền trong thanh công cụ."), false);
+            registerFailure("Chưa có công cụ phù hợp còn đủ độ bền; sẽ tự thử lại");
             return;
         }
 
@@ -304,9 +299,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
                     || movement == MiningMovementController.Result.BLOCKED) {
                 MOVEMENT.stop(client);
-                SESSION.togglePause();
-                client.player.sendMessage(Text.literal(
-                    "Auto MineVN: Tạm dừng — không có đường đi an toàn tới ô đứng cạnh block mục tiêu."), false);
+                registerFailure("Chưa tìm được đường đi an toàn tới block; sẽ tự tìm lại");
             }
             return;
         } else {
