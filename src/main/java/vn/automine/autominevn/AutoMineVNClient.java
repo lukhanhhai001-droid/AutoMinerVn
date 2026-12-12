@@ -10,7 +10,7 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.util.math.Box;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Hand;
+import net.minecraft.util.Hand;
 import net.minecraft.util.ActionResult;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;
