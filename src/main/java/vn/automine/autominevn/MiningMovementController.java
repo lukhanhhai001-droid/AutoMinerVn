@@ -127,10 +127,10 @@ public final class MiningMovementController {
         double dz = next.getZ() + 0.5 - client.player.getZ();
         float yaw = (float)(MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
         float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
-        float yawStep = MathHelper.clamp(yawDelta, -9.0F, 9.0F);
+        float yawStep = MathHelper.clamp(yawDelta, -11.7F, 11.7F);
         client.player.setYaw(client.player.getYaw() + yawStep);
         client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 5.0F));
-        if (Math.abs(yawDelta) > 18.0F) {
+        if (Math.abs(yawDelta) > 23.4F) {
             client.options.forwardKey.setPressed(false);
             return Result.MOVING;
         }
