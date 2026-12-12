@@ -4,6 +4,8 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.item.ItemStack;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.text.Text;
@@ -124,6 +126,24 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
+        if (hasNearbyLava(client, target)) {
+            resetBreaking(client);
+            SESSION.togglePause();
+            client.player.sendMessage(Text.literal("Auto MineVN: Tạm dừng — phát hiện dung nham gần block mục tiêu."), false);
+            return;
+        }
+
+        ItemStack heldTool = client.player.getMainHandStack();
+        if (heldTool.isDamageable()) {
+            int remaining = heldTool.getMaxDamage() - heldTool.getDamage();
+            if (remaining <= 2) {
+                resetBreaking(client);
+                SESSION.togglePause();
+                client.player.sendMessage(Text.literal("Auto MineVN: Tạm dừng — công cụ sắp hỏng. Hãy đổi công cụ rồi nhấn J."), false);
+                return;
+            }
+        }
+
         BlockPos feetBlock = BlockPos.ofFloored(client.player.getX(),
             client.player.getY() - 0.05, client.player.getZ());
         if (target.equals(feetBlock)) {
@@ -179,6 +199,15 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 SESSION.markCurrentFailed("Chưa nhận xác nhận block từ máy chủ");
             }
         }
+    }
+
+    private static boolean hasNearbyLava(MinecraftClient client, BlockPos target) {
+        for (Direction direction : Direction.values()) {
+            BlockPos neighbor = target.offset(direction);
+            BlockState neighborState = client.world.getBlockState(neighbor);
+            if (neighborState.isOf(Blocks.LAVA)) return true;
+        }
+        return false;
     }
 
     private static void resetBreaking(MinecraftClient client) {
