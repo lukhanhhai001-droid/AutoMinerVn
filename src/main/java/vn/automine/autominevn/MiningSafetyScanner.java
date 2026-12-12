@@ -160,10 +160,17 @@ public final class MiningSafetyScanner {
         int maxX = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(start.getX(), goal.getX()) + margin);
         int minZ = (int)Math.max(Integer.MIN_VALUE, (long)Math.min(start.getZ(), goal.getZ()) - margin);
         int maxZ = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(start.getZ(), goal.getZ()) + margin);
+        // Once a layer has been reached, keep all travel on that same feet-Y.
+        // A vertical transition is allowed only when moving to the next layer's
+        // standing height (or when approaching from a different starting height).
+        boolean sameLayer = start.getY() == goal.getY();
         return SafePathPlanner.findPathWithinBounds(
             start, goal, minX, maxX, minZ, maxZ,
-            feet -> isSafeWalkingPosition(world, feet),
-            (from, to) -> isSafeWalkingStep(world, from, to)
+            feet -> (!sameLayer || feet.getY() == goal.getY())
+                && isSafeWalkingPosition(world, feet),
+            (from, to) -> (!sameLayer || (from.getY() == goal.getY()
+                    && to.getY() == goal.getY()))
+                && isSafeWalkingStep(world, from, to)
         );
     }
 
