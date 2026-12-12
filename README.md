@@ -18,6 +18,7 @@ Có thể đổi phím trong **Options → Controls → Auto MineVN**.
 
 - Chọn vùng hình hộp bằng hai góc B1/B2.
 - Tạo thứ tự đào zíc-zắc: hoàn thành từng hàng, đảo chiều hàng kế tiếp; hoàn thành lớp trên rồi mới xuống lớp dưới.
+- Có bộ tìm đường BFS theo mặt phẳng ngang, giới hạn trong vùng đã chọn, né các ô mà bộ gọi đánh dấu không an toàn; bộ lập đường trả về lộ trình nhưng chưa điều khiển người chơi.
 - Giới hạn mục tiêu trong vùng đã chọn.
 - Chỉ đào block mục tiêu khi nằm trong tầm tương tác bình thường và đang được ngắm trúng.
 - Chờ thay đổi block từ world trước khi tăng tiến độ; có timeout và giới hạn thử lại.
