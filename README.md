@@ -6,6 +6,7 @@ Mod Fabric phía client cho Minecraft Java **1.21.11**. Mục tiêu là hỗ tr�
 
 | Phím | Chức năng |
 |---|---|
+| M | Mở menu Auto MineVN |
 | G | Chọn góc B1 tại vị trí người chơi |
 | H | Chọn góc B2 tại vị trí người chơi |
 | J | Chạy / Tạm dừng |
@@ -53,7 +54,7 @@ Auto MineVN là mod Fabric phía client, không gọi API riêng của một lau
 2. Cài Fabric API đúng phiên bản 1.21.11 vào profile đó.
 3. Chép file `autominevn-*.jar` vào thư mục `mods` của đúng profile.
 4. Khởi động profile bằng Java 21.
-5. Mở **Options → Controls** và tìm nhóm **Auto MineVN** để kiểm tra phím.
+5. Nhấn **M** trong game để mở menu Auto MineVN. Nếu muốn đổi phím, mở **Options → Controls** và tìm nhóm **Auto MineVN**.
 
 Trên Android, thư mục `mods` phải thuộc đúng instance mà launcher đang mở; không chép JAR vào thư mục của một profile khác.
 
