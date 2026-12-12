@@ -2,6 +2,8 @@ package vn.automine.autominevn;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.client.gui.DrawContext;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.ItemEntity;
@@ -52,6 +54,39 @@ public final class AutoMineVNClient implements ClientModInitializer {
             new KeyBinding("key.autominevn.stop", GLFW.GLFW_KEY_K, category));
         KeyBinding pickupToggle = KeyBindingHelper.registerKeyBinding(
             new KeyBinding("key.autominevn.pickup_toggle", GLFW.GLFW_KEY_P, category));
+
+        HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (client.player == null || client.world == null
+                    || SESSION.state() == MiningSession.State.IDLE) return;
+
+            int x = 8;
+            int y = 8;
+            int panelWidth = 174;
+            int panelHeight = 58;
+            drawContext.fill(x - 4, y - 4, x + panelWidth, y + panelHeight,
+                0x99000000);
+            drawContext.drawTextWithShadow(client.textRenderer,
+                Text.literal("AUTO MINEVN"), x, y, 0x55FFFF);
+            y += 12;
+            String state = SESSION.statusMessage();
+            drawContext.drawTextWithShadow(client.textRenderer,
+                Text.literal("Trạng thái: " + state), x, y, 0xFFFFFF);
+            y += 11;
+            drawContext.drawTextWithShadow(client.textRenderer,
+                Text.literal("Tiến độ: " + SESSION.progressPercent() + "%  ("
+                    + SESSION.completed() + "/" + SESSION.total() + ")"),
+                x, y, 0xFFFFFF);
+            y += 11;
+            BlockPos target = SESSION.currentTarget();
+            drawContext.drawTextWithShadow(client.textRenderer,
+                Text.literal("Đích: " + (target == null ? "--" : formatPos(target))),
+                x, y, 0xDDDDDD);
+            y += 11;
+            drawContext.drawTextWithShadow(client.textRenderer,
+                Text.literal("J: Chạy/Tạm dừng   K: Dừng   P: Nhặt"),
+                x, y, 0xAAAAAA);
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.world == null) return;
