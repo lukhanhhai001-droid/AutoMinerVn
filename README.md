@@ -13,7 +13,7 @@ Mod Fabric phía client cho Minecraft Java **1.21.11**. Mục tiêu là hỗ tr�
 | K | Dừng phiên |
 | P | Bật / Tắt chờ vật phẩm rơi |
 
-Có thể đổi phím trong **Options → Controls → Auto MineVN**.
+Mở **Mods → Auto MineVN → Configure** để điều khiển. Cần cài thêm **Mod Menu** tương thích Minecraft 1.21.11; không còn phím M mở menu.
 
 ## Đã có trong mã hiện tại
 
