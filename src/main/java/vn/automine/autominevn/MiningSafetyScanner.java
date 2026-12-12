@@ -128,6 +128,44 @@ public final class MiningSafetyScanner {
         );
     }
 
+    /** Safe grounded walking tile, independent of the selected mining cuboid. */
+    public static boolean isSafeWalkingPosition(World world, BlockPos feet) {
+        return world != null && feet != null
+            && isSafeStandingPosition(world, feet, true);
+    }
+
+    /** Safe cardinal step used while approaching a target from outside the cuboid. */
+    public static boolean isSafeWalkingStep(World world, BlockPos from, BlockPos to) {
+        if (from == null || to == null || from.getY() != to.getY()) return false;
+        long dx = Math.abs((long) from.getX() - to.getX());
+        long dz = Math.abs((long) from.getZ() - to.getZ());
+        return dx + dz == 1L
+            && isSafeWalkingPosition(world, from)
+            && isSafeWalkingPosition(world, to);
+    }
+
+    /**
+     * Plans a same-height safe route from any nearby starting position.
+     * Search is bounded to a corridor around start and goal and capped by
+     * SafePathPlanner.MAX_VISITED_NODES.
+     */
+    public static Optional<List<BlockPos>> findSafePathFromAnywhere(
+            World world, BlockPos start, BlockPos goal) {
+        if (world == null || start == null || goal == null || start.getY() != goal.getY()) {
+            return Optional.empty();
+        }
+        int margin = 8;
+        int minX = (int)Math.max(Integer.MIN_VALUE, (long)Math.min(start.getX(), goal.getX()) - margin);
+        int maxX = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(start.getX(), goal.getX()) + margin);
+        int minZ = (int)Math.max(Integer.MIN_VALUE, (long)Math.min(start.getZ(), goal.getZ()) - margin);
+        int maxZ = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(start.getZ(), goal.getZ()) + margin);
+        return SafePathPlanner.findPathWithinBounds(
+            start, goal, minX, maxX, minZ, maxZ,
+            feet -> isSafeWalkingPosition(world, feet),
+            (from, to) -> isSafeWalkingStep(world, from, to)
+        );
+    }
+
     /**
      * Compatibility wrapper retained for callers that only need to detect
      * missing ground beneath a grounded player.
