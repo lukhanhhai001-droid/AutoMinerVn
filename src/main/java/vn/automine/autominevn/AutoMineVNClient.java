@@ -3,6 +3,7 @@ package vn.automine.autominevn;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.client.gui.DrawContext;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.BlockState;
@@ -49,7 +50,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        KeyBinding.Category category =
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {\n            if (world.isClient && player.isSneaking() && hand == Hand.MAIN_HAND) {\n                MinecraftClient.getInstance().setScreen(new AutoMineVNMenuScreen(\n                    () -> selectCorner(MinecraftClient.getInstance(), true),\n                    () -> selectCorner(MinecraftClient.getInstance(), false),\n                    () -> toggleMining(MinecraftClient.getInstance()),\n                    () -> stopMining(MinecraftClient.getInstance()),\n                    () -> togglePickup(MinecraftClient.getInstance())\n                ));\n                return ActionResult.SUCCESS;\n            }\n            return ActionResult.PASS;\n        });\n\n        KeyBinding.Category category =
             KeyBinding.Category.create(Identifier.of("autominevn", "controls"));
         KeyBinding selectB1 = KeyBindingHelper.registerKeyBinding(
             new KeyBinding("key.autominevn.select_b1", GLFW.GLFW_KEY_G, category));
@@ -186,6 +187,47 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 }
             }
         });
+    }
+
+    private static void selectCorner(MinecraftClient client, boolean first) {
+        if (client.player == null) return;
+        resetBreaking(client);
+        clearPendingPickup();
+        if (SESSION.state() == MiningSession.State.RUNNING || SESSION.state() == MiningSession.State.PAUSED) SESSION.stop();
+        if (first) AREA.setFirst(client.player.getBlockPos()); else AREA.setSecond(client.player.getBlockPos());
+        client.player.sendMessage(Text.literal("Auto MineVN: Đã chọn " + (first ? "B1" : "B2")
+            + " tại " + formatPos(first ? AREA.first() : AREA.second())), false);
+    }
+
+    private static void toggleMining(MinecraftClient client) {
+        if (client.player == null) return;
+        if (!AREA.isComplete()) {
+            client.player.sendMessage(Text.literal("Hãy chọn B1 và B2 trước!"), false);
+        } else if (SESSION.state() == MiningSession.State.IDLE
+                || SESSION.state() == MiningSession.State.STOPPED
+                || SESSION.state() == MiningSession.State.COMPLETED
+                || SESSION.state() == MiningSession.State.ERROR) {
+            resetBreaking(client);
+            clearPendingPickup();
+            failureCooldownTicks = 0;
+            SESSION.start(AREA);
+        } else {
+            SESSION.togglePause();
+            if (SESSION.state() != MiningSession.State.RUNNING) resetBreaking(client);
+        }
+    }
+
+    private static void stopMining(MinecraftClient client) {
+        resetBreaking(client);
+        clearPendingPickup();
+        SESSION.stop();
+    }
+
+    private static void togglePickup(MinecraftClient client) {
+        pickupEnabled = !pickupEnabled;
+        if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup();
+        if (client.player != null) client.player.sendMessage(Text.literal("Thu nhặt: "
+            + (pickupEnabled ? "BẬT" : "TẮT")), false);
     }
 
     private static void tickMining(MinecraftClient client) {
