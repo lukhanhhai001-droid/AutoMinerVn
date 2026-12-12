@@ -13,11 +13,11 @@ import java.util.Optional;
  * interaction reach. Planning only: this class never moves the player.
  */
 public final class MiningApproachPlanner {
-    // Stand only at the target's own mining level: feet Y = target Y + 1.
-    // Never choose a tile one block higher to mine downward from above.
+    // Stand beside the target at the same block Y as the target.
+    // Feet Y equals target Y, so the block is mined from its side, not from above.
     private static final BlockPos[] STANDING_OFFSETS = {
-        new BlockPos(1, 1, 0), new BlockPos(-1, 1, 0),
-        new BlockPos(0, 1, 1), new BlockPos(0, 1, -1)
+        new BlockPos(1, 0, 0), new BlockPos(-1, 0, 0),
+        new BlockPos(0, 0, 1), new BlockPos(0, 0, -1)
     };
 
     private MiningApproachPlanner() {}
@@ -30,7 +30,7 @@ public final class MiningApproachPlanner {
     }
 
     /**
-     * Considers only cardinal standing positions beside the target. Every
+     * Considers only cardinal standing positions beside the target at the same Y. Every
      * candidate and every route edge is checked against the current world and
      * selected cuboid. No route is returned if the player is outside the area,
      * the target is outside the area, or no safe same-height path exists.
