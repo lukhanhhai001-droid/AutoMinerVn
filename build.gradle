@@ -8,6 +8,7 @@ base { archivesName = project.archives_base_name }
 loom {
     mixin {
         defaultRefmapName = "autominevn.refmap.json"
+        useLegacyMixinAp = true
     }
 }
 repositories {
