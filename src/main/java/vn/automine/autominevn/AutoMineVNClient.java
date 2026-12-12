@@ -161,7 +161,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
             breakingPos = target.toImmutable();
             startedBreaking = client.interactionManager.attackBlock(target, side);
             waitForServerTicks = 0;
-            if (!startedBreaking) {\n                SESSION.markCurrentFailed("Thao tác đào bị từ chối");\n                resetBreaking(client);\n            }
+            if (!startedBreaking) {
+                SESSION.markCurrentFailed("Thao tác đào bị từ chối");
+                resetBreaking(client);
+            }
             return;
         }
 
