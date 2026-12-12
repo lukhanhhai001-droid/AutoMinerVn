@@ -1,0 +1,61 @@
+package vn.automine.autominevn;
+
+import net.minecraft.util.math.BlockPos;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class MiningSessionTest {
+    @Test
+    void advancesOnlyAfterConfirmedBlockAndCompletesAtEnd() {
+        AreaSelection area = new AreaSelection();
+        area.setFirst(new BlockPos(0, 2, 0));
+        area.setSecond(new BlockPos(1, 2, 0));
+        MiningSession session = new MiningSession();
+
+        session.start(area);
+        assertEquals(MiningSession.State.RUNNING, session.state());
+        assertEquals(new BlockPos(0, 2, 0), session.currentTarget());
+        assertEquals(0, session.completed());
+
+        session.markCurrentMined();
+        assertEquals(1, session.completed());
+        assertEquals(new BlockPos(1, 2, 0), session.currentTarget());
+
+        session.markCurrentMined();
+        assertEquals(MiningSession.State.COMPLETED, session.state());
+        assertEquals(100, session.progressPercent());
+        assertNull(session.currentTarget());
+    }
+
+    @Test
+    void pausesAfterRetryLimitWithoutAdvancingProgress() {
+        AreaSelection area = new AreaSelection();
+        area.setFirst(new BlockPos(0, 0, 0));
+        area.setSecond(new BlockPos(0, 0, 0));
+        MiningSession session = new MiningSession();
+        session.start(area);
+
+        assertTrue(session.markCurrentFailed("test 1"));
+        assertTrue(session.markCurrentFailed("test 2"));
+        assertFalse(session.markCurrentFailed("test 3"));
+        assertEquals(MiningSession.State.PAUSED, session.state());
+        assertEquals(0, session.completed());
+    }
+
+    @Test
+    void pauseAndResumePreserveCurrentTarget() {
+        AreaSelection area = new AreaSelection();
+        area.setFirst(new BlockPos(3, 5, 7));
+        area.setSecond(new BlockPos(3, 5, 7));
+        MiningSession session = new MiningSession();
+        session.start(area);
+        session.togglePause();
+
+        assertEquals(MiningSession.State.PAUSED, session.state());
+        assertNull(session.currentTarget());
+
+        session.togglePause();
+        assertEquals(new BlockPos(3, 5, 7), session.currentTarget());
+    }
+}
