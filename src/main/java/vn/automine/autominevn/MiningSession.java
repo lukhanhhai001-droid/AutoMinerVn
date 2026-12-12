@@ -84,6 +84,18 @@ public final class MiningSession {
         }
     }
 
+    /** Advances past a block currently occupied by the player without trying to break it. */
+    public void skipCurrent(String reason) {
+        if (state != State.RUNNING || completed >= total) return;
+        completed++;
+        retriesForCurrent = 0;
+        statusMessage = reason == null ? "Bỏ qua block đang bị chiếm chỗ" : reason;
+        if (completed >= total) {
+            state = State.COMPLETED;
+            statusMessage = "Hoàn thành khu vực";
+        }
+    }
+
     /**
      * Records a failed attempt. Returns true while another retry is allowed.
      * After the retry limit, the session pauses instead of looping forever.
