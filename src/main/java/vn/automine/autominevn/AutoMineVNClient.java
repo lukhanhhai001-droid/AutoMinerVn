@@ -291,7 +291,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         boolean standingNextToTarget =
             Math.abs(client.player.getBlockPos().getX() - target.getX())
                 + Math.abs(client.player.getBlockPos().getZ() - target.getZ()) == 1
-            && client.player.getBlockPos().getY() == target.getY() + 1;
+            && feetBlock.getY() == target.getY();
         if (!standingNextToTarget) {
             resetBreaking(client);
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
@@ -314,13 +314,13 @@ public final class AutoMineVNClient implements ClientModInitializer {
         float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
         float pitchDelta = MathHelper.wrapDegrees(pitch - client.player.getPitch());
         client.player.setYaw(client.player.getYaw()
-            + MathHelper.clamp(yawDelta, -9.1F, 9.1F));
+            + MathHelper.clamp(yawDelta, -28.0F, 28.0F));
         client.player.setPitch(client.player.getPitch()
-            + MathHelper.clamp(pitchDelta, -6.5F, 6.5F));
+            + MathHelper.clamp(pitchDelta, -20.0F, 20.0F));
 
         // Give the camera time to settle before checking the target ray.
         // This avoids repeated failed mining attempts while turning.
-        if (Math.abs(yawDelta) > 2.0F || Math.abs(pitchDelta) > 2.0F) {
+        if (Math.abs(yawDelta) > 1.5F || Math.abs(pitchDelta) > 1.5F) {
             resetBreaking(client);
             return;
         }
