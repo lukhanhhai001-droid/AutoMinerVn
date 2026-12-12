@@ -68,6 +68,22 @@ public final class MiningSafetyScanner {
     }
 
     /**
+     * Validates one horizontal walking step. A step must be exactly one
+     * cardinal block at the same height, stay inside the selected area, and
+     * have safe standing positions at both ends. This is a conservative
+     * tile-level check, not a full player-width collision simulation.
+     */
+    public static boolean isSafeStep(World world, AreaSelection area,
+                                     BlockPos from, BlockPos to) {
+        if (from == null || to == null || from.getY() != to.getY()) return false;
+        int dx = Math.abs(from.getX() - to.getX());
+        int dz = Math.abs(from.getZ() - to.getZ());
+        if (dx + dz != 1) return false;
+        return isSafePathPosition(world, area, from)
+            && isSafePathPosition(world, area, to);
+    }
+
+    /**
      * Compatibility wrapper retained for callers that only need to detect
      * missing ground beneath a grounded player.
      */
