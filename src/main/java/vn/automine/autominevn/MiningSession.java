@@ -24,6 +24,13 @@ public final class MiningSession {
     private String statusMessage = "Chưa bắt đầu";
 
     public void start(AreaSelection selection) {
+        // Clear previous session data first so an invalid restart cannot expose
+        // stale progress or targets from an older mining plan.
+        area = null;
+        total = 0;
+        completed = 0;
+        retriesForCurrent = 0;
+
         if (selection == null || !selection.isComplete() || selection.blockCount() <= 0) {
             state = State.ERROR;
             statusMessage = "Khu vực chưa hợp lệ";
