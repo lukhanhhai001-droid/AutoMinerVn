@@ -43,9 +43,9 @@ public final class MiningMovementController {
             return Result.NO_SAFE_ROUTE;
         }
 
-        double reach = client.player.getBlockInteractionRange();
-        Vec3d eye = client.player.getEyePos();
-        if (eye.squaredDistanceTo(Vec3d.ofCenter(target)) <= reach * reach) {
+        // Arrive on a cardinal tile directly beside the target: the block is
+        // then one block in front of the player, rather than merely inside reach.
+        if (isAdjacentStandingTile(feet, target)) {
             stop(client);
             clear();
             return Result.ARRIVED;
@@ -111,6 +111,12 @@ public final class MiningMovementController {
         }
         client.options.forwardKey.setPressed(true);
         return Result.MOVING;
+    }
+
+    private static boolean isAdjacentStandingTile(BlockPos feet, BlockPos target) {
+        int dx = Math.abs(feet.getX() - target.getX());
+        int dz = Math.abs(feet.getZ() - target.getZ());
+        return feet.getY() == target.getY() && dx + dz == 1;
     }
 
     public void stop(MinecraftClient client) {
