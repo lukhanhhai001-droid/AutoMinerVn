@@ -25,7 +25,10 @@ public final class MiningSafetyScanner {
             if (state.isOf(Blocks.LAVA)) {
                 return "Phát hiện dung nham sát block mục tiêu";
             }
-            if (state.isOf(Blocks.WATER)) {
+            if (state.getFluidState().isOf(net.minecraft.fluid.Fluids.LAVA)) {
+                return "Phát hiện dung nham sát block mục tiêu";
+            }
+            if (state.getFluidState().isOf(net.minecraft.fluid.Fluids.WATER)) {
                 return "Phát hiện nước sát block mục tiêu";
             }
         }
@@ -33,13 +36,31 @@ public final class MiningSafetyScanner {
     }
 
     /**
-     * Reports a missing supporting block beneath a grounded player.
-     * Airborne players are ignored to avoid false alarms while jumping/falling.
+     * Checks whether a grounded player's feet and head spaces are clear,
+     * non-fluid, and supported by a block with a collision surface.
+     * Airborne players are ignored while jumping or falling.
+     */
+    public static boolean isSafeStandingPosition(World world, BlockPos feet, boolean onGround) {
+        if (!onGround) return true;
+
+        BlockPos head = feet.up();
+        BlockPos supportPos = feet.down();
+        BlockState feetState = world.getBlockState(feet);
+        BlockState headState = world.getBlockState(head);
+        BlockState support = world.getBlockState(supportPos);
+
+        if (!feetState.getCollisionShape(world, feet).isEmpty()) return false;
+        if (!headState.getCollisionShape(world, head).isEmpty()) return false;
+        if (!feetState.getFluidState().isEmpty() || !headState.getFluidState().isEmpty()) return false;
+        if (support.getFluidState().isEmpty() == false) return false;
+        return !support.getCollisionShape(world, supportPos).isEmpty();
+    }
+
+    /**
+     * Compatibility wrapper retained for callers that only need to detect
+     * missing ground beneath a grounded player.
      */
     public static boolean hasMissingGround(World world, BlockPos feet, boolean onGround) {
-        if (!onGround) return false;
-        BlockPos supportPos = feet.down();
-        BlockState support = world.getBlockState(supportPos);
-        return support.isAir() || !support.isSolidBlock(world, supportPos);
+        return !isSafeStandingPosition(world, feet, onGround);
     }
 }
