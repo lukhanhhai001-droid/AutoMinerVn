@@ -53,8 +53,14 @@ public final class MiningMovementController {
 
         if (plannedTarget == null || !plannedTarget.equals(target)
                 || !follower.hasRoute()) {
+            // Use the player's real eye position and the interaction manager's
+            // vanilla reach. The planner only accepts a cardinal standing tile
+            // exactly one block beside the target.
+            Vec3d eyePosition = client.player.getEyePos();
+            double interactionReach = client.interactionManager == null
+                ? 0.0 : client.interactionManager.getReachDistance();
             Optional<MiningApproachPlanner.Plan> plan = MiningApproachPlanner.findPlan(
-                client.world, area, feet, target, eye, reach
+                client.world, area, feet, target, eyePosition, interactionReach
             );
             if (plan.isEmpty()) {
                 stop(client);
