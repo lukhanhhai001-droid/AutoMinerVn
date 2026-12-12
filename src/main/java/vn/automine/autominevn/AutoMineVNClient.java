@@ -376,10 +376,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
         return true;
     }
 
+    // Keep a durability reserve so a tool is not selected for a block when
+    // it is already close to breaking. The same check is applied to backups.
+    private static final int TOOL_DURABILITY_RESERVE = 10;
+
     private static boolean isUsableTool(ItemStack stack, BlockState state) {
         return !stack.isEmpty() && stack.isSuitableFor(state)
             && (!stack.isDamageable()
-                || stack.getMaxDamage() - stack.getDamage() > 2);
+                || stack.getMaxDamage() - stack.getDamage() > TOOL_DURABILITY_RESERVE);
     }
 
     private static String formatPos(BlockPos pos) {
