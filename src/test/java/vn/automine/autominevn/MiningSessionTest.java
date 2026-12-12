@@ -80,18 +80,19 @@ class MiningSessionTest {
     }
 
     @Test
-    void pausesAfterRetryLimitWithoutAdvancingProgress() {
+    void transientFailuresNeverAutoPauseOrAdvanceProgress() {
         AreaSelection area = new AreaSelection();
         area.setFirst(new BlockPos(0, 0, 0));
         area.setSecond(new BlockPos(0, 0, 0));
         MiningSession session = new MiningSession();
         session.start(area);
 
-        assertTrue(session.markCurrentFailed("test 1"));
-        assertTrue(session.markCurrentFailed("test 2"));
-        assertFalse(session.markCurrentFailed("test 3"));
-        assertEquals(MiningSession.State.PAUSED, session.state());
-        assertEquals(0, session.completed());
+        for (int attempt = 1; attempt <= 20; attempt++) {
+            assertTrue(session.markCurrentFailed("temporary " + attempt));
+            assertEquals(MiningSession.State.RUNNING, session.state());
+            assertEquals(0, session.completed());
+            assertEquals(new BlockPos(0, 0, 0), session.currentTarget());
+        }
     }
 
     @Test
