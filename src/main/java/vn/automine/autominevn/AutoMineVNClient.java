@@ -22,9 +22,9 @@ import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Area selection, session controls and guarded single-block mining.
- * Mines only the current planned block when it is already within normal reach.
- * It does not move the player, extend reach, or bypass server protections.
+ * Area selection, session controls, guarded single-block mining and conservative
+ * same-height waypoint movement. Uses ordinary game inputs and never extends
+ * reach or bypasses server protections.
  */
 public final class AutoMineVNClient implements ClientModInitializer {
     private static final AreaSelection AREA = new AreaSelection();
@@ -63,7 +63,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             int x = 8;
             int y = 8;
             int panelWidth = 210;
-            int panelHeight = SESSION.state() == MiningSession.State.IDLE ? 70 : 104;
+            int panelHeight = SESSION.state() == MiningSession.State.IDLE ? 70 : 126;
             drawContext.fill(x - 4, y - 4, x + panelWidth, y + panelHeight,
                 0x99000000);
             drawContext.drawTextWithShadow(client.textRenderer,
@@ -91,6 +91,13 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 x, y, 0xFFFFFF);
             y += 11;
             BlockPos target = SESSION.currentTarget();
+            String layerText = target == null ? "--" : Integer.toString(target.getY());
+            String blockText = SESSION.total() <= 0 ? "0/0"
+                : (Math.min(SESSION.completed() + 1, SESSION.total()) + "/" + SESSION.total());
+            drawContext.drawTextWithShadow(client.textRenderer,
+                Text.literal("Lớp hiện tại: " + layerText + "  Block: " + blockText),
+                x, y, 0xFFFFAA);
+            y += 11;
             drawContext.drawTextWithShadow(client.textRenderer,
                 Text.literal("Đích: " + (target == null ? "--" : formatPos(target))),
                 x, y, 0xDDDDDD);
