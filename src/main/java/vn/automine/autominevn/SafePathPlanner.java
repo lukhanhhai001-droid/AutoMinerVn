@@ -26,7 +26,9 @@ public final class SafePathPlanner {
 
     // Fixed order makes routes deterministic between runs.
     private static final int[][] DIRECTIONS = {
-        {1, 0}, {-1, 0}, {0, 1}, {0, -1}
+        {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0},
+        {1, 0, 1}, {-1, 0, 1}, {0, 1, 1}, {0, -1, 1},
+        {1, 0, -1}, {-1, 0, -1}, {0, 1, -1}, {0, -1, -1}
     };
 
     private SafePathPlanner() {}
@@ -69,8 +71,8 @@ public final class SafePathPlanner {
     }
 
     /**
-     * Finds a same-level route inside a bounded rectangle. Used for approaching
-     * a selected target when the player starts outside the mining cuboid.
+     * Finds a bounded route with cardinal horizontal steps and at most one
+     * block of elevation change per step. Used to approach targets on lower layers.
      */
     public static Optional<List<BlockPos>> findPathWithinBounds(
         BlockPos start, BlockPos goal,
@@ -79,13 +81,14 @@ public final class SafePathPlanner {
         BiPredicate<BlockPos, BlockPos> canStep
     ) {
         if (start == null || goal == null || isSafe == null || canStep == null
-                || start.getY() != goal.getY()
                 || start.getX() < minX || start.getX() > maxX
                 || start.getZ() < minZ || start.getZ() > maxZ
                 || goal.getX() < minX || goal.getX() > maxX
                 || goal.getZ() < minZ || goal.getZ() > maxZ) {
             return Optional.empty();
         }
+        int minY = Math.min(start.getY(), goal.getY()) - 2;
+        int maxY = Math.max(start.getY(), goal.getY()) + 2;
         BlockPos origin = start.toImmutable();
         BlockPos destination = goal.toImmutable();
         if (!isSafe.test(origin) || !isSafe.test(destination)) return Optional.empty();
@@ -116,10 +119,12 @@ public final class SafePathPlanner {
             for (int[] direction : DIRECTIONS) {
                 long nextX = (long) current.getX() + direction[0];
                 long nextZ = (long) current.getZ() + direction[1];
+                int nextY = current.getY() + direction[2];
                 if (nextX < Integer.MIN_VALUE || nextX > Integer.MAX_VALUE
                         || nextZ < Integer.MIN_VALUE || nextZ > Integer.MAX_VALUE) continue;
-                BlockPos next = new BlockPos((int) nextX, current.getY(), (int) nextZ);
+                BlockPos next = new BlockPos((int) nextX, nextY, (int) nextZ);
                 if (nextX < minX || nextX > maxX || nextZ < minZ || nextZ > maxZ
+                        || nextY < minY || nextY > maxY
                         || !isSafe.test(next) || !canStep.test(current, next)) continue;
 
                 int nextCost = entry.cost() + 1;
@@ -138,6 +143,7 @@ public final class SafePathPlanner {
 
     private static int manhattan(BlockPos a, BlockPos b) {
         long distance = Math.abs((long)a.getX() - b.getX())
+            + Math.abs((long)a.getY() - b.getY())
             + Math.abs((long)a.getZ() - b.getZ());
         return (int)Math.min(Integer.MAX_VALUE / 4L, distance);
     }
