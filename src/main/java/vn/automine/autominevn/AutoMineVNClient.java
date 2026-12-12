@@ -67,7 +67,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         KeyBinding.Category category =
             KeyBinding.Category.create(Identifier.of("autominevn", "controls"));
         KeyBinding openMenu = KeyBindingHelper.registerKeyBinding(
-            new KeyBinding("key.autominevn.open_menu", GLFW.GLFW_KEY_M, category));
+            new KeyBinding("key.autominevn.open_menu", GLFW.GLFW_KEY_RIGHT_SHIFT, category));
         KeyBinding selectB1 = KeyBindingHelper.registerKeyBinding(
             new KeyBinding("key.autominevn.select_b1", GLFW.GLFW_KEY_G, category));
         KeyBinding selectB2 = KeyBindingHelper.registerKeyBinding(
