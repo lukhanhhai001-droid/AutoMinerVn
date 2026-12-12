@@ -32,6 +32,31 @@ Có thể đổi phím trong **Options → Controls → Auto MineVN**.
 
 Mod không mở rộng tầm đào, không bỏ qua bảo vệ máy chủ và không có chức năng né anti-cheat. Hãy chỉ dùng trên máy chủ cho phép.
 
+## Tương thích launcher
+
+Auto MineVN là mod Fabric phía client, không gọi API riêng của một launcher. Vì vậy cùng một JAR có thể dùng trên launcher Android hoặc PC **nếu launcher đó chạy được Minecraft Java 1.21.11, Fabric Loader và Fabric API trên Java 21**.
+
+| Launcher | Mục tiêu tương thích | Điều kiện |
+|---|---|---|
+| Zalith Launcher | Android | Profile Fabric 1.21.11, Java 21 |
+| PojavLauncher | Android | Profile Fabric 1.21.11, Java 21 |
+| Fold Craft Launcher (FCL) | Android | Profile Fabric 1.21.11, Java 21 |
+| Prism Launcher | PC | Instance Fabric 1.21.11, Java 21 |
+| MultiMC | PC | Instance Fabric 1.21.11, Java 21 |
+| Minecraft Launcher | PC | Cần cài Fabric cho phiên bản 1.21.11 |
+
+**Lưu ý kiểm chứng:** Đây là khả năng tương thích theo nền tảng Fabric, không phải tuyên bố đã thử thực tế trên mọi launcher. Hiện CI chỉ xác nhận dự án biên dịch và chạy unit test; từng launcher, thiết bị Android và máy chủ cần được kiểm thử riêng. Không dùng được trên profile Forge/NeoForge/Quilt nếu chưa có bản tương thích tương ứng. Một số thiết bị có thể không chạy được Java 21 hoặc thiếu bộ nhớ phù hợp.
+
+### Cài cùng một JAR
+
+1. Tạo profile Minecraft Java 1.21.11 với Fabric Loader.
+2. Cài Fabric API đúng phiên bản 1.21.11 vào profile đó.
+3. Chép file `autominevn-*.jar` vào thư mục `mods` của đúng profile.
+4. Khởi động profile bằng Java 21.
+5. Mở **Options → Controls** và tìm nhóm **Auto MineVN** để kiểm tra phím.
+
+Trên Android, thư mục `mods` phải thuộc đúng instance mà launcher đang mở; không chép JAR vào thư mục của một profile khác.
+
 ## Build
 
 Yêu cầu JDK 21. Trong thư mục dự án:
