@@ -144,10 +144,14 @@ public final class SafePathPlanner {
     }
 
     private static int manhattan(BlockPos a, BlockPos b) {
-        long distance = Math.abs((long)a.getX() - b.getX())
-            + Math.abs((long)a.getY() - b.getY())
+        // Each route edge moves one horizontal block and may change Y by
+        // one at the same time. max(horizontal, vertical) is therefore an
+        // admissible lower bound; summing all three axes overestimates and
+        // can make A* choose a needlessly poor route around slopes.
+        long horizontal = Math.abs((long)a.getX() - b.getX())
             + Math.abs((long)a.getZ() - b.getZ());
-        return (int)Math.min(Integer.MAX_VALUE / 4L, distance);
+        long vertical = Math.abs((long)a.getY() - b.getY());
+        return (int)Math.min(Integer.MAX_VALUE / 4L, Math.max(horizontal, vertical));
     }
 
     private record PathNode(BlockPos position, int cost, int estimate, long order) {}
