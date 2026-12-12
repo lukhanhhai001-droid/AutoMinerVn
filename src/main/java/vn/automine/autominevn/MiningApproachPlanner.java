@@ -47,7 +47,10 @@ public final class MiningApproachPlanner {
             return Optional.empty();
         }
 
-        double reachSquared = interactionReach * interactionReach;
+        // Keep a small margin so minor differences in eye height and server-side
+        // position correction do not leave the player just outside reach.
+        double safeReach = Math.max(0.1, interactionReach - 0.35);
+        double reachSquared = safeReach * safeReach;
         Vec3d targetCenter = Vec3d.ofCenter(target);
         return java.util.Arrays.stream(HORIZONTAL_OFFSETS)
             .map(target::add)
