@@ -13,13 +13,11 @@ import java.util.Optional;
  * interaction reach. Planning only: this class never moves the player.
  */
 public final class MiningApproachPlanner {
+    // Stand only at the target's own mining level: feet Y = target Y + 1.
+    // Never choose a tile one block higher to mine downward from above.
     private static final BlockPos[] STANDING_OFFSETS = {
         new BlockPos(1, 1, 0), new BlockPos(-1, 1, 0),
-        new BlockPos(0, 1, 1), new BlockPos(0, 1, -1),
-        new BlockPos(1, 0, 0), new BlockPos(-1, 0, 0),
-        new BlockPos(0, 0, 1), new BlockPos(0, 0, -1),
-        new BlockPos(1, 2, 0), new BlockPos(-1, 2, 0),
-        new BlockPos(0, 2, 1), new BlockPos(0, 2, -1)
+        new BlockPos(0, 1, 1), new BlockPos(0, 1, -1)
     };
 
     private MiningApproachPlanner() {}
