@@ -57,8 +57,7 @@ public final class MiningMovementController {
             // vanilla reach. The planner only accepts a cardinal standing tile
             // exactly one block beside the target.
             Vec3d eyePosition = client.player.getEyePos();
-            double interactionReach = client.interactionManager == null
-                ? 0.0 : client.interactionManager.getReachDistance();
+            double interactionReach = client.player.getBlockInteractionRange();
             Optional<MiningApproachPlanner.Plan> plan = MiningApproachPlanner.findPlan(
                 client.world, area, feet, target, eyePosition, interactionReach
             );
