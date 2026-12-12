@@ -13,9 +13,13 @@ import java.util.Optional;
  * interaction reach. Planning only: this class never moves the player.
  */
 public final class MiningApproachPlanner {
-    private static final BlockPos[] HORIZONTAL_OFFSETS = {
+    private static final BlockPos[] STANDING_OFFSETS = {
+        new BlockPos(1, 1, 0), new BlockPos(-1, 1, 0),
+        new BlockPos(0, 1, 1), new BlockPos(0, 1, -1),
         new BlockPos(1, 0, 0), new BlockPos(-1, 0, 0),
-        new BlockPos(0, 0, 1), new BlockPos(0, 0, -1)
+        new BlockPos(0, 0, 1), new BlockPos(0, 0, -1),
+        new BlockPos(1, 2, 0), new BlockPos(-1, 2, 0),
+        new BlockPos(0, 2, 1), new BlockPos(0, 2, -1)
     };
 
     private MiningApproachPlanner() {}
@@ -52,7 +56,7 @@ public final class MiningApproachPlanner {
         double safeReach = Math.max(0.1, interactionReach - 0.35);
         double reachSquared = safeReach * safeReach;
         Vec3d targetCenter = Vec3d.ofCenter(target);
-        return java.util.Arrays.stream(HORIZONTAL_OFFSETS)
+        return java.util.Arrays.stream(STANDING_OFFSETS)
             .map(target::add)
             .filter(feet -> MiningSafetyScanner.isSafeWalkingPosition(world, feet))
             .filter(feet -> eyePositionAt(feet).squaredDistanceTo(targetCenter) <= reachSquared)
