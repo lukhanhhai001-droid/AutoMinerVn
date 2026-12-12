@@ -1,0 +1,69 @@
+package vn.automine.autominevn;
+
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Finds a safe standing tile from which the current target is within ordinary
+ * interaction reach. Planning only: this class never moves the player.
+ */
+public final class MiningApproachPlanner {
+    private static final BlockPos[] HORIZONTAL_OFFSETS = {
+        new BlockPos(1, 0, 0), new BlockPos(-1, 0, 0),
+        new BlockPos(0, 0, 1), new BlockPos(0, 0, -1)
+    };
+
+    private MiningApproachPlanner() {}
+
+    public record Plan(BlockPos standingPosition, List<BlockPos> route) {
+        public Plan {
+            standingPosition = standingPosition.toImmutable();
+            route = route.stream().map(BlockPos::toImmutable).toList();
+        }
+    }
+
+    /**
+     * Considers only cardinal standing positions beside the target. Every
+     * candidate and every route edge is checked against the current world and
+     * selected cuboid. No route is returned if the player is outside the area,
+     * the target is outside the area, or no safe same-height path exists.
+     */
+    public static Optional<Plan> findPlan(
+            World world,
+            AreaSelection area,
+            BlockPos currentFeet,
+            BlockPos target,
+            Vec3d currentEyePosition,
+            double interactionReach) {
+        if (world == null || area == null || !area.isComplete()
+                || currentFeet == null || target == null || currentEyePosition == null
+                || !Double.isFinite(interactionReach) || interactionReach <= 0
+                || !area.contains(currentFeet) || !area.contains(target)) {
+            return Optional.empty();
+        }
+
+        double reachSquared = interactionReach * interactionReach;
+        Vec3d targetCenter = Vec3d.ofCenter(target);
+        return java.util.Arrays.stream(HORIZONTAL_OFFSETS)
+            .map(target::add)
+            .filter(area::contains)
+            .filter(feet -> MiningSafetyScanner.isSafePathPosition(world, area, feet))
+            .filter(feet -> eyePositionAt(feet).squaredDistanceTo(targetCenter) <= reachSquared)
+            .map(feet -> new Candidate(feet,
+                MiningSafetyScanner.findSafePath(world, area, currentFeet, feet)))
+            .filter(candidate -> candidate.route().isPresent())
+            .min(Comparator.comparingInt(candidate -> candidate.route().orElseThrow().size()))
+            .map(candidate -> new Plan(candidate.position(), candidate.route().orElseThrow()));
+    }
+
+    private static Vec3d eyePositionAt(BlockPos feet) {
+        return new Vec3d(feet.getX() + 0.5, feet.getY() + 1.62, feet.getZ() + 0.5);
+    }
+
+    private record Candidate(BlockPos position, Optional<List<BlockPos>> route) {}
+}
