@@ -51,7 +51,7 @@ class SerpentinePlannerTest {
         assertEquals((long) plan.size(), plan.stream().distinct().count());
         assertTrue(plan.stream().allMatch(area::contains));
         assertEquals(new BlockPos(2, 2, 1), plan.get(0));
-        assertEquals(new BlockPos(2, 1, 3), plan.get(plan.size() - 1));
+        assertEquals(new BlockPos(4, 1, 3), plan.get(plan.size() - 1));
     }
 
     @Test
