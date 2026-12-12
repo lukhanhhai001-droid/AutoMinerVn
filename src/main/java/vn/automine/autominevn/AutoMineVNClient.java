@@ -293,9 +293,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         BlockPos feetBlock = BlockPos.ofFloored(client.player.getX(),
             client.player.getY() - 0.05, client.player.getZ());
-        if (target.equals(feetBlock)) {
+        BlockPos headBlock = feetBlock.up();
+        if (target.equals(feetBlock) || target.equals(headBlock)) {
             resetBreaking(client);
-            registerFailure("Mục tiêu đang đỡ vị trí đứng");
+            SESSION.skipCurrent("Bỏ qua block đang chiếm vị trí người chơi");
             return;
         }
 
