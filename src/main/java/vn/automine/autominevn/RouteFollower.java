@@ -2,23 +2,50 @@ package vn.automine.autominevn;
 
 import net.minecraft.util.math.BlockPos;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Small deterministic route cursor. It never moves the player: the client
+ * Deterministic route cursor. It never moves the player: the client
  * controller must validate the live world and perform ordinary movement.
  */
 public final class RouteFollower {
     private List<BlockPos> route = List.of();
     private int nextIndex;
 
-    public void setRoute(List<BlockPos> newRoute) {
+    /**
+     * Installs only a contiguous horizontal route. Invalid routes clear the
+     * old route and return false, preventing a caller from following malformed
+     * or vertically discontinuous waypoints.
+     */
+    public boolean setRoute(List<BlockPos> newRoute) {
         if (newRoute == null || newRoute.isEmpty()) {
             clear();
-            return;
+            return newRoute != null;
         }
-        route = List.copyOf(newRoute);
+
+        List<BlockPos> copy = new ArrayList<>(newRoute.size());
+        for (BlockPos point : newRoute) {
+            if (point == null) {
+                clear();
+                return false;
+            }
+            copy.add(point.toImmutable());
+        }
+        for (int i = 1; i < copy.size(); i++) {
+            BlockPos from = copy.get(i - 1);
+            BlockPos to = copy.get(i);
+            int distance = Math.abs(from.getX() - to.getX())
+                + Math.abs(from.getZ() - to.getZ());
+            if (from.getY() != to.getY() || distance != 1) {
+                clear();
+                return false;
+            }
+        }
+
+        route = List.copyOf(copy);
         nextIndex = Math.min(1, route.size());
+        return true;
     }
 
     public void clear() {
