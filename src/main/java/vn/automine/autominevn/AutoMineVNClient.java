@@ -291,7 +291,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         boolean standingNextToTarget =
             Math.abs(client.player.getBlockPos().getX() - target.getX())
                 + Math.abs(client.player.getBlockPos().getZ() - target.getZ()) == 1
-            && client.player.getBlockPos().getY() == target.getY();
+            && client.player.getBlockPos().getY() == target.getY() + 1;
         if (!standingNextToTarget) {
             resetBreaking(client);
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
