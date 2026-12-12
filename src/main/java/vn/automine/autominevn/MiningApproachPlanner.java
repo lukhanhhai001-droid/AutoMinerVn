@@ -43,7 +43,7 @@ public final class MiningApproachPlanner {
         if (world == null || area == null || !area.isComplete()
                 || currentFeet == null || target == null || currentEyePosition == null
                 || !Double.isFinite(interactionReach) || interactionReach <= 0
-                || !area.contains(currentFeet) || !area.contains(target)) {
+                || !area.contains(target)) {
             return Optional.empty();
         }
 
@@ -54,11 +54,10 @@ public final class MiningApproachPlanner {
         Vec3d targetCenter = Vec3d.ofCenter(target);
         return java.util.Arrays.stream(HORIZONTAL_OFFSETS)
             .map(target::add)
-            .filter(area::contains)
-            .filter(feet -> MiningSafetyScanner.isSafePathPosition(world, area, feet))
+            .filter(feet -> MiningSafetyScanner.isSafeWalkingPosition(world, feet))
             .filter(feet -> eyePositionAt(feet).squaredDistanceTo(targetCenter) <= reachSquared)
             .map(feet -> new Candidate(feet,
-                MiningSafetyScanner.findSafePath(world, area, currentFeet, feet)))
+                MiningSafetyScanner.findSafePathFromAnywhere(world, currentFeet, feet)))
             .filter(candidate -> candidate.route().isPresent())
             .min(Comparator.comparingInt(candidate -> candidate.route().orElseThrow().size()))
             .map(candidate -> new Plan(candidate.position(), candidate.route().orElseThrow()));
