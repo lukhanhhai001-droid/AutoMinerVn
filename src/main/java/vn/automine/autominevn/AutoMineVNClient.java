@@ -51,7 +51,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (world.isClient && player.isSneaking() && hand == Hand.MAIN_HAND) {
+            if (world.isClient() && player.isSneaking() && hand == Hand.MAIN_HAND) {
                 MinecraftClient.getInstance().setScreen(new AutoMineVNMenuScreen(
                     () -> selectCorner(MinecraftClient.getInstance(), true),
                     () -> selectCorner(MinecraftClient.getInstance(), false),
