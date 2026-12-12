@@ -333,14 +333,18 @@ public final class AutoMineVNClient implements ClientModInitializer {
         } else if (playerBlock.getZ() > target.getZ()) {
             aimZ = target.getZ() + 0.98;
         }
+        // If the player is standing directly on the target, mine its top
+        // face instead of trying to path down to a same-height side position.
+        // The previous side-only check made the bot walk/idle forever here.
+        boolean standingAboveTarget = target.equals(feetBlock.down());
         Vec3d center = new Vec3d(
-            aimX, target.getY() + 0.50, aimZ
+            aimX, standingAboveTarget ? target.getY() + 0.98 : target.getY() + 0.50, aimZ
         );
         boolean standingNextToTarget =
             Math.abs(client.player.getBlockPos().getX() - target.getX())
                 + Math.abs(client.player.getBlockPos().getZ() - target.getZ()) == 1
             && feetBlock.getY() == target.getY();
-        if (!standingNextToTarget) {
+        if (!standingNextToTarget && !standingAboveTarget) {
             resetBreaking(client);
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
             if (movement == MiningMovementController.Result.MOVING) return;
