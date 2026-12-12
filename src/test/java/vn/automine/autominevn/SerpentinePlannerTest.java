@@ -48,7 +48,7 @@ class SerpentinePlannerTest {
         List<BlockPos> plan = SerpentinePlanner.createPlan(area);
 
         assertEquals(area.blockCount(), plan.size());
-        assertEquals(plan.size(), plan.stream().distinct().count());
+        assertEquals((long) plan.size(), plan.stream().distinct().count());
         assertTrue(plan.stream().allMatch(area::contains));
         assertEquals(new BlockPos(2, 2, 1), plan.get(0));
         assertEquals(new BlockPos(2, 1, 3), plan.get(plan.size() - 1));
