@@ -61,11 +61,18 @@ class SafePathPlannerTest {
         BlockPos start = new BlockPos(0, 5, 2);
         BlockPos goal = new BlockPos(2, 5, 2);
 
-        assertTrue(SafePathPlanner.findPath(
+        List<BlockPos> path = SafePathPlanner.findPath(
             area, start, goal, pos -> true,
             (from, to) -> !(from.equals(new BlockPos(1, 5, 2))
                 && to.equals(new BlockPos(2, 5, 2)))
-        ).isPresent());
+        ).orElseThrow();
+
+        assertEquals(start, path.get(0));
+        assertEquals(goal, path.get(path.size() - 1));
+        for (int i = 1; i < path.size(); i++) {
+            assertFalse(path.get(i - 1).equals(new BlockPos(1, 5, 2))
+                && path.get(i).equals(new BlockPos(2, 5, 2)));
+        }
     }
 
     @Test
