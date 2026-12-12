@@ -2,6 +2,7 @@ package vn.automine.autominevn;
 
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
+import net.minecraft.block.FallingBlock;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
@@ -20,6 +21,17 @@ public final class MiningSafetyScanner {
      * the target, or null when the immediate six-block neighborhood is clear.
      */
     public static String inspectTarget(World world, BlockPos target) {
+        // Falling blocks directly above the target can drop into the mined space.
+        // Scan a short vertical column only; do not load chunks or inspect distant terrain.
+        for (int offset = 1; offset <= 4; offset++) {
+            BlockPos above = target.up(offset);
+            BlockState aboveState = world.getBlockState(above);
+            if (aboveState.getBlock() instanceof FallingBlock) {
+                return "Phát hiện block có thể rơi phía trên mục tiêu";
+            }
+            if (!aboveState.isAir() && aboveState.getFluidState().isEmpty()) break;
+        }
+
         for (BlockPos neighbor : new BlockPos[] {
                 target.up(), target.down(), target.north(),
                 target.south(), target.east(), target.west()
