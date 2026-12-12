@@ -1,7 +1,6 @@
 package vn.automine.autominevn.mixin;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayDeque;
 
 import net.minecraft.block.BlockState;
 import net.minecraft.client.world.ClientWorld;
@@ -13,14 +12,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import vn.automine.autominevn.AutoMineVNClient;
 
 /**
- * Detects server/client world updates that turn an air cell into a solid block.
- * This lets AutoMineVN react to newly placed blocks without polling the whole
- * selected cuboid every tick.
+ * Detects client-world transitions from air to a non-air block. A per-call
+ * stack keeps nested block updates at the same position from consuming the
+ * outer update's pending state.
  */
 @Mixin(ClientWorld.class)
 public abstract class ClientWorldBlockUpdateMixin {
-    private static final ThreadLocal<Map<BlockPos, Integer>> AUTOMINEVN_PENDING_AIR =
-        ThreadLocal.withInitial(HashMap::new);
+    private record PendingUpdate(BlockPos pos, boolean wasAir) {}
+
+    private static final ThreadLocal<ArrayDeque<PendingUpdate>> AUTOMINEVN_UPDATES =
+        ThreadLocal.withInitial(ArrayDeque::new);
 
     @Inject(
         method = "setBlockState(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;II)Z",
@@ -29,8 +30,9 @@ public abstract class ClientWorldBlockUpdateMixin {
     private void autominevn$beforeBlockUpdate(
             BlockPos pos, BlockState state, int flags, int maxUpdateDepth,
             CallbackInfoReturnable<Boolean> cir) {
-        if (pos == null || !((ClientWorld)(Object)this).getBlockState(pos).isAir()) return;
-        AUTOMINEVN_PENDING_AIR.get().merge(pos.toImmutable(), 1, Integer::sum);
+        if (pos == null) return;
+        boolean wasAir = ((ClientWorld)(Object)this).getBlockState(pos).isAir();
+        AUTOMINEVN_UPDATES.get().addLast(new PendingUpdate(pos.toImmutable(), wasAir));
     }
 
     @Inject(
@@ -41,17 +43,12 @@ public abstract class ClientWorldBlockUpdateMixin {
             BlockPos pos, BlockState state, int flags, int maxUpdateDepth,
             CallbackInfoReturnable<Boolean> cir) {
         if (pos == null) return;
-        Map<BlockPos, Integer> pending = AUTOMINEVN_PENDING_AIR.get();
-        BlockPos key = pos.toImmutable();
-        Integer depth = pending.get(key);
-        if (depth == null) return;
-        if (depth > 1) {
-            pending.put(key, depth - 1);
-            return;
-        }
-        pending.remove(key);
-        if (pending.isEmpty()) AUTOMINEVN_PENDING_AIR.remove();
-        if (cir.getReturnValueZ() && !((ClientWorld)(Object)this).getBlockState(pos).isAir()) {
+        ArrayDeque<PendingUpdate> updates = AUTOMINEVN_UPDATES.get();
+        PendingUpdate update = updates.pollLast();
+        if (updates.isEmpty()) AUTOMINEVN_UPDATES.remove();
+        if (update == null || !update.pos().equals(pos) || !update.wasAir()) return;
+        if (cir.getReturnValueZ()
+                && !((ClientWorld)(Object)this).getBlockState(pos).isAir()) {
             AutoMineVNClient.onBlockAppeared(pos);
         }
     }
