@@ -107,8 +107,14 @@ public final class MiningMovementController {
         double dx = next.getX() + 0.5 - client.player.getX();
         double dz = next.getZ() + 0.5 - client.player.getZ();
         float yaw = (float)(MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
-        client.player.setYaw(yaw);
-        client.player.setPitch(0.0F);
+        float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
+        float yawStep = MathHelper.clamp(yawDelta, -6.0F, 6.0F);
+        client.player.setYaw(client.player.getYaw() + yawStep);
+        client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 5.0F));
+        if (Math.abs(yawDelta) > 12.0F) {
+            client.options.forwardKey.setPressed(false);
+            return Result.MOVING;
+        }
         if (++ticksWithoutWaypointProgress >= MOVEMENT_TIMEOUT_TICKS) {
             stop(client);
             clear();
@@ -116,6 +122,11 @@ public final class MiningMovementController {
         }
         client.options.forwardKey.setPressed(true);
         return Result.MOVING;
+    }
+
+    private static float approachAngle(float current, float target, float maxStep) {
+        float delta = MathHelper.wrapDegrees(target - current);
+        return current + MathHelper.clamp(delta, -maxStep, maxStep);
     }
 
     private static boolean isAdjacentStandingTile(BlockPos feet, BlockPos target) {
