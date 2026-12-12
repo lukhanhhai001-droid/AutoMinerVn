@@ -57,18 +57,29 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
             MinecraftClient client = MinecraftClient.getInstance();
-            if (client.player == null || client.world == null
-                    || SESSION.state() == MiningSession.State.IDLE) return;
+            if (client.player == null || client.world == null) return;
 
             int x = 8;
             int y = 8;
-            int panelWidth = 174;
-            int panelHeight = 58;
+            int panelWidth = 210;
+            int panelHeight = SESSION.state() == MiningSession.State.IDLE ? 70 : 104;
             drawContext.fill(x - 4, y - 4, x + panelWidth, y + panelHeight,
                 0x99000000);
             drawContext.drawTextWithShadow(client.textRenderer,
                 Text.literal("AUTO MINEVN"), x, y, 0x55FFFF);
             y += 12;
+            drawContext.drawTextWithShadow(client.textRenderer,
+                Text.literal("B1: " + (AREA.first() == null ? "Chưa chọn" : formatPos(AREA.first()))),
+                x, y, 0xFFFFFF);
+            y += 11;
+            drawContext.drawTextWithShadow(client.textRenderer,
+                Text.literal("B2: " + (AREA.second() == null ? "Chưa chọn" : formatPos(AREA.second()))),
+                x, y, 0xFFFFFF);
+            y += 11;
+            drawContext.drawTextWithShadow(client.textRenderer,
+                Text.literal("Nhặt vật phẩm: " + (pickupEnabled ? "BẬT" : "TẮT")),
+                x, y, pickupEnabled ? 0x55FF55 : 0xFFAA55);
+            y += 11;
             String state = SESSION.statusMessage();
             drawContext.drawTextWithShadow(client.textRenderer,
                 Text.literal("Trạng thái: " + state), x, y, 0xFFFFFF);
