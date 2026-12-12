@@ -7,7 +7,6 @@ import net.minecraft.block.BlockState;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -23,9 +22,6 @@ public abstract class ClientWorldBlockUpdateMixin {
     private static final ThreadLocal<Map<BlockPos, Integer>> AUTOMINEVN_PENDING_AIR =
         ThreadLocal.withInitial(HashMap::new);
 
-    @Shadow
-    public abstract BlockState getBlockState(BlockPos pos);
-
     @Inject(
         method = "setBlockState(Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;II)Z",
         at = @At("HEAD")
@@ -33,7 +29,7 @@ public abstract class ClientWorldBlockUpdateMixin {
     private void autominevn$beforeBlockUpdate(
             BlockPos pos, BlockState state, int flags, int maxUpdateDepth,
             CallbackInfoReturnable<Boolean> cir) {
-        if (pos == null || !getBlockState(pos).isAir()) return;
+        if (pos == null || !((ClientWorld)(Object)this).getBlockState(pos).isAir()) return;
         AUTOMINEVN_PENDING_AIR.get().merge(pos.toImmutable(), 1, Integer::sum);
     }
 
@@ -55,7 +51,7 @@ public abstract class ClientWorldBlockUpdateMixin {
         }
         pending.remove(key);
         if (pending.isEmpty()) AUTOMINEVN_PENDING_AIR.remove();
-        if (cir.getReturnValueZ() && !getBlockState(pos).isAir()) {
+        if (cir.getReturnValueZ() && !((ClientWorld)(Object)this).getBlockState(pos).isAir()) {
             AutoMineVNClient.onBlockAppeared(pos);
         }
     }
