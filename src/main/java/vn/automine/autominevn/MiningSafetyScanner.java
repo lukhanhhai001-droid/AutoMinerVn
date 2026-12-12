@@ -179,6 +179,12 @@ public final class MiningSafetyScanner {
      * missing ground beneath a grounded player.
      */
     public static boolean hasMissingGround(World world, BlockPos feet, boolean onGround) {
-        return !isSafeStandingPosition(world, feet, onGround);
+        if (world == null || feet == null || !onGround) return false;
+        BlockPos supportPos = feet.down();
+        BlockState support = world.getBlockState(supportPos);
+        // Only report genuinely missing/unsafe support. Obstructions in the
+        // player's feet or head space must never trigger automatic floor placement.
+        return !support.getFluidState().isEmpty()
+            || support.getCollisionShape(world, supportPos).isEmpty();
     }
 }
