@@ -4,7 +4,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
-/** Simple in-game control menu opened by sneak + right-click. */
+/** In-game control menu opened with the M key. */
 public final class AutoMineVNMenuScreen extends Screen {
     private final Runnable selectB1;
     private final Runnable selectB2;
@@ -45,7 +45,7 @@ public final class AutoMineVNMenuScreen extends Screen {
     @Override
     public void render(net.minecraft.client.gui.DrawContext context, int mouseX,
                        int mouseY, float delta) {
-        this.renderBackground(context, mouseX, mouseY, delta);
+        // Avoid Screen.renderBackground(): its blur pass can run twice in one frame\n        // on some Minecraft/Fabric renderer combinations and crash with\n        // IllegalStateException: Can only blur once per frame.\n        context.fill(0, 0, this.width, this.height, 0x99000000);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title,
             this.width / 2, this.height / 2 - 100, 0x55FFFF);
         super.render(context, mouseX, mouseY, delta);
