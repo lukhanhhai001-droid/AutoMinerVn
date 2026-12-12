@@ -57,6 +57,17 @@ public final class MiningSafetyScanner {
     }
 
     /**
+     * Predicate suitable for SafePathPlanner: the candidate must remain
+     * inside the selected cuboid and have clear, dry feet/head space with
+     * a solid collision surface below. This validates a standing tile only;
+     * it does not prove that the transition between tiles is traversable.
+     */
+    public static boolean isSafePathPosition(World world, AreaSelection area, BlockPos feet) {
+        return area != null && area.isComplete() && area.contains(feet)
+            && isSafeStandingPosition(world, feet, true);
+    }
+
+    /**
      * Compatibility wrapper retained for callers that only need to detect
      * missing ground beneath a grounded player.
      */
