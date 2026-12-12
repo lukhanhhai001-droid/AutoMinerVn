@@ -293,8 +293,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
 
         Vec3d center = Vec3d.ofCenter(target);
-        double reach = client.player.getBlockInteractionRange();
-        if (client.player.getEyePos().squaredDistanceTo(center) > reach * reach) {
+        boolean standingNextToTarget =
+            Math.abs(client.player.getBlockPos().getX() - target.getX())
+                + Math.abs(client.player.getBlockPos().getZ() - target.getZ()) == 1
+            && client.player.getBlockPos().getY() == target.getY();
+        if (!standingNextToTarget) {
             resetBreaking(client);
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
             if (movement == MiningMovementController.Result.MOVING) return;
@@ -303,7 +306,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 MOVEMENT.stop(client);
                 SESSION.togglePause();
                 client.player.sendMessage(Text.literal(
-                    "Auto MineVN: Tạm dừng — không có đường đi an toàn tới vị trí đào."), false);
+                    "Auto MineVN: Tạm dừng — không có đường đi an toàn tới ô đứng cạnh block mục tiêu."), false);
             }
             return;
         } else {
