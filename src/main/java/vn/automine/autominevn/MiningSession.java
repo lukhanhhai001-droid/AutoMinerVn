@@ -31,9 +31,12 @@ public final class MiningSession {
         completed = 0;
         retriesForCurrent = 0;
 
-        if (selection == null || !selection.isComplete() || selection.blockCount() <= 0) {
+        if (selection == null || !selection.isComplete() || selection.blockCount() <= 0
+                || !selection.isWithinBlockLimit()) {
             state = State.ERROR;
-            statusMessage = "Khu vực chưa hợp lệ";
+            statusMessage = selection != null && selection.isComplete()
+                && selection.blockCount() > AreaSelection.MAX_BLOCKS
+                ? "Khu vực quá lớn (tối đa 1.000.000 block)" : "Khu vực chưa hợp lệ";
             return;
         }
         // Snapshot both corners so later selection edits cannot mutate an active plan.
