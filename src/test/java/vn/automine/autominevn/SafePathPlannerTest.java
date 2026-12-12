@@ -111,4 +111,36 @@ class SafePathPlannerTest {
         ).isEmpty());
     }
 
+
+    @Test
+    void allowsLegitimateStepsAtIntegerCoordinateEdges() {
+        AreaSelection eastEdge = new AreaSelection();
+        eastEdge.setFirst(new BlockPos(Integer.MAX_VALUE - 1, 5, 0));
+        eastEdge.setSecond(new BlockPos(Integer.MAX_VALUE, 5, 0));
+        assertEquals(
+            List.of(new BlockPos(Integer.MAX_VALUE - 1, 5, 0),
+                    new BlockPos(Integer.MAX_VALUE, 5, 0)),
+            SafePathPlanner.findPath(
+                eastEdge,
+                new BlockPos(Integer.MAX_VALUE - 1, 5, 0),
+                new BlockPos(Integer.MAX_VALUE, 5, 0),
+                pos -> true
+            ).orElseThrow()
+        );
+
+        AreaSelection westEdge = new AreaSelection();
+        westEdge.setFirst(new BlockPos(Integer.MIN_VALUE, 5, 0));
+        westEdge.setSecond(new BlockPos(Integer.MIN_VALUE + 1, 5, 0));
+        assertEquals(
+            List.of(new BlockPos(Integer.MIN_VALUE, 5, 0),
+                    new BlockPos(Integer.MIN_VALUE + 1, 5, 0)),
+            SafePathPlanner.findPath(
+                westEdge,
+                new BlockPos(Integer.MIN_VALUE, 5, 0),
+                new BlockPos(Integer.MIN_VALUE + 1, 5, 0),
+                pos -> true
+            ).orElseThrow()
+        );
+    }
+
 }
