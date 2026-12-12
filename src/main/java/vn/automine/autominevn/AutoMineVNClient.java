@@ -322,7 +322,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         client.player.setPitch(pitch);
 
         // Raycast with the vanilla interaction reach; never extend block reach.
-        double reach = client.interactionManager.getReachDistance();
+        double reach = client.player.getBlockInteractionRange();
         HitResult hit = client.player.raycast(reach, 1.0F, false);
         if (!(hit instanceof BlockHitResult blockHit)
                 || !blockHit.getBlockPos().equals(target)) {
