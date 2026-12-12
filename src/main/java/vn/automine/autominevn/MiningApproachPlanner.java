@@ -54,20 +54,28 @@ public final class MiningApproachPlanner {
         double safeReach = Math.max(0.1, interactionReach - 0.35);
         double reachSquared = safeReach * safeReach;
         Vec3d targetCenter = Vec3d.ofCenter(target);
-        return java.util.Arrays.stream(STANDING_OFFSETS)
+        // Check the geometrically closest side first. The previous implementation
+        // ran A* for all four sides on every target, even after finding a good route.
+        // Early exit avoids up to three unnecessary searches per block.
+        List<BlockPos> candidates = java.util.Arrays.stream(STANDING_OFFSETS)
             .map(target::add)
             .filter(feet -> MiningSafetyScanner.isSafeWalkingPosition(world, feet))
             .filter(feet -> eyePositionAt(feet).squaredDistanceTo(targetCenter) <= reachSquared)
-            .map(feet -> new Candidate(feet,
-                MiningSafetyScanner.findSafePathFromAnywhere(world, currentFeet, feet)))
-            .filter(candidate -> candidate.route().isPresent())
-            .min(Comparator.comparingInt(candidate -> candidate.route().orElseThrow().size()))
-            .map(candidate -> new Plan(candidate.position(), candidate.route().orElseThrow()));
+            .sorted(Comparator.comparingInt(feet ->
+                Math.abs(feet.getX() - currentFeet.getX())
+                + Math.abs(feet.getY() - currentFeet.getY())
+                + Math.abs(feet.getZ() - currentFeet.getZ())))
+            .toList();
+        for (BlockPos feet : candidates) {
+            Optional<List<BlockPos>> route =
+                MiningSafetyScanner.findSafePathFromAnywhere(world, currentFeet, feet);
+            if (route.isPresent()) return Optional.of(new Plan(feet, route.get()));
+        }
+        return Optional.empty();
     }
 
     private static Vec3d eyePositionAt(BlockPos feet) {
         return new Vec3d(feet.getX() + 0.5, feet.getY() + 1.62, feet.getZ() + 0.5);
     }
 
-    private record Candidate(BlockPos position, Optional<List<BlockPos>> route) {}
 }
