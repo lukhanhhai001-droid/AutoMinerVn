@@ -296,7 +296,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
         if (!AREA.contains(sessionTarget)) {
             resetBreaking(client);
-            registerFailure("Mục tiêu nằm ngoài vùng đã chọn");
+            registerFailure("Mục tiêu nằm ngoài vùng đã chọn", true);
             return;
         }
 
