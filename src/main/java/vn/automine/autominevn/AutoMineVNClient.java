@@ -314,9 +314,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
         float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
         float pitchDelta = MathHelper.wrapDegrees(pitch - client.player.getPitch());
         client.player.setYaw(client.player.getYaw()
-            + MathHelper.clamp(yawDelta, -7.0F, 7.0F));
+            + MathHelper.clamp(yawDelta, -9.1F, 9.1F));
         client.player.setPitch(client.player.getPitch()
-            + MathHelper.clamp(pitchDelta, -5.0F, 5.0F));
+            + MathHelper.clamp(pitchDelta, -6.5F, 6.5F));
 
         // Give the camera time to settle before checking the target ray.
         // This avoids repeated failed mining attempts while turning.
