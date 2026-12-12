@@ -21,14 +21,14 @@ Có thể đổi phím trong **Options → Controls → Auto MineVN**.
 - Giới hạn mục tiêu trong vùng đã chọn.
 - Chỉ đào block mục tiêu khi nằm trong tầm tương tác bình thường và đang được ngắm trúng.
 - Chờ thay đổi block từ world trước khi tăng tiến độ; có timeout và giới hạn thử lại.
-- Tạm dừng khi phát hiện dung nham sát block mục tiêu hoặc công cụ sắp hỏng.
+- Tạm dừng khi phát hiện nước/dung nham sát block mục tiêu, mặt đỡ dưới chân không an toàn hoặc công cụ sắp hỏng.
 - Tùy chọn chờ item entity gần block vừa đào tối đa 40 tick.
 - Chọn lại B1/B2 hoặc dừng sẽ xóa trạng thái chờ nhặt cũ để không mang tiến độ của phiên trước sang phiên mới.
 - Thông báo trạng thái và phần trăm tiến độ trên action bar.
 
 ## Giới hạn cần biết
 
-Đây chưa phải bản hoàn thiện 100% và chưa được xác nhận bằng thử nghiệm trong game trên máy chủ thật. Bản hiện tại **chưa tự di chuyển người chơi**, chưa tự đi nhặt vật phẩm ở xa, chưa tự đổi công cụ, chưa đặt block làm sàn, chưa tìm đường tránh hố/nước và chưa có màn hình GUI riêng. Nếu block ngoài tầm với hoặc không ngắm trúng, mod sẽ báo lỗi/thử lại rồi tạm dừng thay vì tự tiến đến.
+Đây chưa phải bản hoàn thiện 100% và chưa được xác nhận bằng thử nghiệm trong game trên máy chủ thật. Bản hiện tại **chưa tự di chuyển người chơi**, chưa tự đi nhặt vật phẩm ở xa, chưa tự đổi công cụ, chưa đặt block làm sàn, chưa tìm đường tránh hố/nước hoặc tự đặt sàn và chưa có màn hình GUI riêng. Nếu block ngoài tầm với hoặc không ngắm trúng, mod sẽ báo lỗi/thử lại rồi tạm dừng thay vì tự tiến đến.
 
 Mod không mở rộng tầm đào, không bỏ qua bảo vệ máy chủ và không có chức năng né anti-cheat. Hãy chỉ dùng trên máy chủ cho phép.
 
