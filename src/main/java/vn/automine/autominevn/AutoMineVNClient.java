@@ -311,8 +311,19 @@ public final class AutoMineVNClient implements ClientModInitializer {
         double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
         float yaw = (float)(MathHelper.atan2(delta.z, delta.x) * (180.0 / Math.PI)) - 90.0F;
         float pitch = (float)(-(MathHelper.atan2(delta.y, horizontal) * (180.0 / Math.PI)));
-        client.player.setYaw(yaw);
-        client.player.setPitch(pitch);
+        float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
+        float pitchDelta = MathHelper.wrapDegrees(pitch - client.player.getPitch());
+        client.player.setYaw(client.player.getYaw()
+            + MathHelper.clamp(yawDelta, -7.0F, 7.0F));
+        client.player.setPitch(client.player.getPitch()
+            + MathHelper.clamp(pitchDelta, -5.0F, 5.0F));
+
+        // Give the camera time to settle before checking the target ray.
+        // This avoids repeated failed mining attempts while turning.
+        if (Math.abs(yawDelta) > 2.0F || Math.abs(pitchDelta) > 2.0F) {
+            resetBreaking(client);
+            return;
+        }
 
         // Raycast with the vanilla interaction reach; never extend block reach.
         double reach = client.player.getBlockInteractionRange();
