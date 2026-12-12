@@ -187,7 +187,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     public static net.minecraft.client.gui.screen.Screen createConfigScreen(net.minecraft.client.gui.screen.Screen parent) {
         MinecraftClient client = MinecraftClient.getInstance();
-        return new AutoMineVNMenuScreen(
+        return new AutoMineVNMenuScreen(parent,
             () -> selectCorner(client, true),
             () -> selectCorner(client, false),
             () -> toggleMining(client),
