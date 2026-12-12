@@ -287,7 +287,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        Vec3d center = Vec3d.ofCenter(target);
+        // Aim slightly below the geometric center so the ray intersects the
+        // target's side face at the player's same block level, rather than
+        // grazing the top edge and appearing to mine downward from above.
+        Vec3d center = new Vec3d(
+            target.getX() + 0.5, target.getY() + 0.35, target.getZ() + 0.5
+        );
         boolean standingNextToTarget =
             Math.abs(client.player.getBlockPos().getX() - target.getX())
                 + Math.abs(client.player.getBlockPos().getZ() - target.getZ()) == 1
