@@ -45,8 +45,8 @@ public final class MiningMovementController {
             double airDz = airborneWaypoint.getZ() + 0.5 - client.player.getZ();
             float airYaw = (float)(MathHelper.atan2(airDz, airDx) * (180.0 / Math.PI)) - 90.0F;
             float airDelta = MathHelper.wrapDegrees(airYaw - client.player.getYaw());
-            client.player.setYaw(client.player.getYaw() + MathHelper.clamp(airDelta, -11.7F, 11.7F));
-            client.options.forwardKey.setPressed(Math.abs(airDelta) <= 23.4F);
+            client.player.setYaw(client.player.getYaw() + MathHelper.clamp(airDelta, -18.0F, 18.0F));
+            client.options.forwardKey.setPressed(Math.abs(airDelta) <= 30.0F);
             client.options.sprintKey.setPressed(false);
             return Result.MOVING;
         }
@@ -139,10 +139,10 @@ public final class MiningMovementController {
         double dz = next.getZ() + 0.5 - client.player.getZ();
         float yaw = (float)(MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
         float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
-        float yawStep = MathHelper.clamp(yawDelta, -11.7F, 11.7F);
+        float yawStep = MathHelper.clamp(yawDelta, -18.0F, 18.0F);
         client.player.setYaw(client.player.getYaw() + yawStep);
         client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 5.0F));
-        if (Math.abs(yawDelta) > 23.4F) {
+        if (Math.abs(yawDelta) > 30.0F) {
             client.options.forwardKey.setPressed(false);
             return Result.MOVING;
         }
@@ -161,8 +161,8 @@ public final class MiningMovementController {
         client.options.forwardKey.setPressed(true);
         // Sprint only on longer, safe straight-route segments. Slow to walking
         // speed for the final waypoint so the player does not overshoot the stop.
-        boolean hasRoomToSprint = follower.routeLength() - follower.nextIndex() >= 2;
-        client.options.sprintKey.setPressed(hasRoomToSprint);
+        // User preference: travel at ordinary walking speed, never sprint.
+        client.options.sprintKey.setPressed(false);
         return Result.MOVING;
     }
 
