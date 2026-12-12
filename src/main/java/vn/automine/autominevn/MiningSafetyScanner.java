@@ -155,7 +155,7 @@ public final class MiningSafetyScanner {
                 || Math.abs((long)start.getY() - goal.getY()) > 64L) {
             return Optional.empty();
         }
-        int margin = 8;
+        int margin = 24;
         int minX = (int)Math.max(Integer.MIN_VALUE, (long)Math.min(start.getX(), goal.getX()) - margin);
         int maxX = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(start.getX(), goal.getX()) + margin);
         int minZ = (int)Math.max(Integer.MIN_VALUE, (long)Math.min(start.getZ(), goal.getZ()) - margin);
