@@ -314,7 +314,15 @@ public final class AutoMineVNClient implements ClientModInitializer {
             ItemEntity.class, searchBox, item -> item.isAlive() && !item.getStack().isEmpty()
         ).isEmpty();
         pickupWaitTicks++;
-        if (!dropsRemain || pickupWaitTicks >= PICKUP_WAIT_LIMIT_TICKS) {
+        if (!dropsRemain) {
+            finishPendingPickup();
+        } else if (pickupWaitTicks >= PICKUP_WAIT_LIMIT_TICKS) {
+            // Do not claim that distant drops were collected. The current
+            // version only waits for normal pickup range; it does not walk
+            // toward item entities yet.
+            client.player.sendMessage(Text.literal(
+                "Auto MineVN: Còn vật phẩm ngoài tầm nhặt; tiếp tục đào, hãy quay lại nhặt thủ công."),
+                false);
             finishPendingPickup();
         }
     }
