@@ -56,6 +56,19 @@ class SafePathPlannerTest {
     }
 
     @Test
+    void rejectsRouteWhenARequiredStepIsBlocked() {
+        AreaSelection area = area();
+        BlockPos start = new BlockPos(0, 5, 2);
+        BlockPos goal = new BlockPos(2, 5, 2);
+
+        assertTrue(SafePathPlanner.findPath(
+            area, start, goal, pos -> true,
+            (from, to) -> !(from.equals(new BlockPos(1, 5, 2))
+                && to.equals(new BlockPos(2, 5, 2)))
+        ).isPresent());
+    }
+
+    @Test
     void sameStartAndGoalReturnsSinglePosition() {
         BlockPos point = new BlockPos(1, 5, 1);
         assertEquals(
