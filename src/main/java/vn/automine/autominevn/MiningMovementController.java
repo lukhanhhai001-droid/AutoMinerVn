@@ -40,7 +40,7 @@ public final class MiningMovementController {
         }
 
         BlockPos feet = client.player.getBlockPos();
-        if (!area.contains(feet) || !area.contains(target)) {
+        if (!area.contains(target)) {
             stop(client);
             clear();
             return Result.NO_SAFE_ROUTE;
@@ -117,7 +117,7 @@ public final class MiningMovementController {
             clear();
             return Result.ARRIVED;
         }
-        if (!MiningSafetyScanner.isSafeStep(client.world, area, feet, next)) {
+        if (!MiningSafetyScanner.isSafeWalkingStep(client.world, feet, next)) {
             stop(client);
             clear();
             return Result.BLOCKED;
@@ -127,10 +127,10 @@ public final class MiningMovementController {
         double dz = next.getZ() + 0.5 - client.player.getZ();
         float yaw = (float)(MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
         float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
-        float yawStep = MathHelper.clamp(yawDelta, -6.0F, 6.0F);
+        float yawStep = MathHelper.clamp(yawDelta, -9.0F, 9.0F);
         client.player.setYaw(client.player.getYaw() + yawStep);
         client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 5.0F));
-        if (Math.abs(yawDelta) > 12.0F) {
+        if (Math.abs(yawDelta) > 18.0F) {
             client.options.forwardKey.setPressed(false);
             return Result.MOVING;
         }
@@ -147,6 +147,10 @@ public final class MiningMovementController {
             return Result.BLOCKED;
         }
         client.options.forwardKey.setPressed(true);
+        // Sprint only on longer, safe straight-route segments. Slow to walking
+        // speed for the final waypoint so the player does not overshoot the stop.
+        boolean hasRoomToSprint = follower.routeLength() - follower.nextIndex() >= 2;
+        client.options.sprintKey.setPressed(hasRoomToSprint);
         return Result.MOVING;
     }
 
@@ -164,6 +168,7 @@ public final class MiningMovementController {
     public void stop(MinecraftClient client) {
         if (client != null && client.options != null) {
             client.options.forwardKey.setPressed(false);
+            client.options.sprintKey.setPressed(false);
         }
     }
 
