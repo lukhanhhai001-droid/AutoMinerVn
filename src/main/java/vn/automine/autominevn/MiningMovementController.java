@@ -23,7 +23,6 @@ public final class MiningMovementController {
     private double lastProgressX;
     private double lastProgressZ;
     private static final int MOVEMENT_TIMEOUT_TICKS = 120;
-    private static final double WAYPOINT_TOLERANCE_SQUARED = 0.90 * 0.90;
     private static final double PROGRESS_EPSILON_SQUARED = 0.0025;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
@@ -83,7 +82,14 @@ public final class MiningMovementController {
             lastProgressZ = client.player.getZ();
         }
 
-        if (feet.equals(follower.nextWaypoint())) {
+        BlockPos expectedWaypoint = follower.nextWaypoint();
+        if (expectedWaypoint == null) {
+            stop(client);
+            clear();
+            return Result.ARRIVED;
+        }
+
+        if (feet.equals(expectedWaypoint)) {
             if (!follower.confirmReached(feet)) {
                 stop(client);
                 clear();
@@ -93,24 +99,16 @@ public final class MiningMovementController {
             ticksWithoutWaypointProgress = 0;
             lastProgressX = client.player.getX();
             lastProgressZ = client.player.getZ();
-        } else {
-            // Forward input can cross a block boundary between ticks or server
-            // position corrections can leave the player fractionally off-center.
-            // Accept that movement while the player remains close to the waypoint;
-            // the old exact-block-position check caused needless stop/replan loops.
-            BlockPos expected = follower.nextWaypoint();
-            if (expected == null) {
-                stop(client);
-                clear();
-                return Result.BLOCKED;
-            }
-            double wx = expected.getX() + 0.5 - client.player.getX();
-            double wz = expected.getZ() + 0.5 - client.player.getZ();
-            if (wx * wx + wz * wz > WAYPOINT_TOLERANCE_SQUARED) {
-                stop(client);
-                clear();
-                return Result.BLOCKED;
-            }
+        } else if (lastConfirmedPosition == null
+                || !feet.equals(lastConfirmedPosition)) {
+            // The player must remain on the current route tile until the next
+            // waypoint is actually entered. Do not compare distance to the next
+            // tile center here: at the start of a one-block step that distance
+            // is naturally about one block, which previously marked every
+            // normal step as BLOCKED before forward movement could begin.
+            stop(client);
+            clear();
+            return Result.BLOCKED;
         }
 
         BlockPos next = follower.nextWaypoint();
