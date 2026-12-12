@@ -32,11 +32,23 @@ public final class MiningMovementController {
             return Result.BLOCKED;
         }
 
-        // Do not steer while airborne: the tile route assumes grounded walking.
+        // Keep following the current waypoint during a planned one-block descent.
+        // Gravity must be allowed to finish the step; clearing the route here made
+        // every lower layer look unreachable as soon as the player left an edge.
         if (!client.player.isOnGround()) {
-            stop(client);
-            clear();
-            return Result.BLOCKED;
+            BlockPos airborneWaypoint = follower.nextWaypoint();
+            if (airborneWaypoint == null) {
+                stop(client);
+                return Result.BLOCKED;
+            }
+            double airDx = airborneWaypoint.getX() + 0.5 - client.player.getX();
+            double airDz = airborneWaypoint.getZ() + 0.5 - client.player.getZ();
+            float airYaw = (float)(MathHelper.atan2(airDz, airDx) * (180.0 / Math.PI)) - 90.0F;
+            float airDelta = MathHelper.wrapDegrees(airYaw - client.player.getYaw());
+            client.player.setYaw(client.player.getYaw() + MathHelper.clamp(airDelta, -11.7F, 11.7F));
+            client.options.forwardKey.setPressed(Math.abs(airDelta) <= 23.4F);
+            client.options.sprintKey.setPressed(false);
+            return Result.MOVING;
         }
 
         BlockPos feet = client.player.getBlockPos();
@@ -162,7 +174,7 @@ public final class MiningMovementController {
     private static boolean isAdjacentStandingTile(BlockPos feet, BlockPos target) {
         int dx = Math.abs(feet.getX() - target.getX());
         int dz = Math.abs(feet.getZ() - target.getZ());
-        return feet.getY() == target.getY() && dx + dz == 1;
+        return feet.getY() == target.getY() + 1 && dx + dz == 1;
     }
 
     public void stop(MinecraftClient client) {
