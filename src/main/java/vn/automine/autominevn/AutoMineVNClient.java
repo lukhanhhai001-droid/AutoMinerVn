@@ -23,6 +23,9 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Area selection, session controls, guarded single-block mining and conservative
@@ -44,6 +47,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static BlockPos breakingPos;
     // Temporary in-area block that physically occludes the current serpentine target.
     private static BlockPos occlusionTarget;
+    // Newly placed blocks inside the selected cuboid are queued ahead of the normal plan.
+    private static final ArrayDeque<BlockPos> newBlockTargets = new ArrayDeque<>();
+    private static final Set<BlockPos> queuedNewBlocks = new HashSet<>();
+    private static boolean pendingPickupAdvancesSession;
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
     private static BlockPos pendingFloorPos;
     private static int floorConfirmTicks;
@@ -238,8 +245,32 @@ public final class AutoMineVNClient implements ClientModInitializer {
             + (pickupEnabled ? "BẬT" : "TẮT")), false);
     }
 
+    /** Called by the client-world mixin after an air cell becomes a real block. */
+    public static void onBlockAppeared(BlockPos pos) {
+        if (pos == null || SESSION.state() != MiningSession.State.RUNNING || !AREA.contains(pos)) return;
+        BlockPos immutable = pos.toImmutable();
+        if (queuedNewBlocks.add(immutable)) newBlockTargets.addLast(immutable);
+    }
+
+    private static void discardInactiveNewTargets(MinecraftClient client) {
+        while (!newBlockTargets.isEmpty()) {
+            BlockPos first = newBlockTargets.peekFirst();
+            if (first != null && AREA.contains(first) && !client.world.getBlockState(first).isAir()) break;
+            newBlockTargets.removeFirst();
+            if (first != null) queuedNewBlocks.remove(first);
+        }
+    }
+
+    private static void finishNewBlockTarget(BlockPos pos) {
+        if (pos == null) return;
+        if (pos.equals(newBlockTargets.peekFirst())) newBlockTargets.removeFirst();
+        else newBlockTargets.remove(pos);
+        queuedNewBlocks.remove(pos);
+    }
+
     private static void tickMining(MinecraftClient client) {
         if (client.interactionManager == null || failureCooldownTicks > 0) return;
+        discardInactiveNewTargets(client);
         BlockPos sessionTarget = SESSION.currentTarget();
         // Fast-forward over already-empty cells in bounded batches. A large
         // selected cuboid may contain many air blocks; checking only one per
@@ -271,7 +302,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
             resetBreaking(client);
         }
         boolean miningObstruction = occlusionTarget != null;
-        BlockPos target = miningObstruction ? occlusionTarget : sessionTarget;
+        BlockPos newBlockTarget = newBlockTargets.peekFirst();
+        boolean miningNewBlock = !miningObstruction && newBlockTarget != null;
+        BlockPos target = miningObstruction ? occlusionTarget
+            : (miningNewBlock ? newBlockTarget : sessionTarget);
         BlockState state = client.world.getBlockState(target);
         if (state.isAir()) {
             resetBreaking(client);
@@ -279,7 +313,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 occlusionTarget = null;
                 return;
             }
-            beginPickupWait(target);
+            if (miningNewBlock) {
+                finishNewBlockTarget(target);
+                beginPickupWait(target, false);
+                return;
+            }
+            beginPickupWait(target, true);
             return;
         }
 
@@ -312,6 +351,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
             resetBreaking(client);
             if (miningObstruction) {
                 occlusionTarget = null;
+            } else if (miningNewBlock) {
+                finishNewBlockTarget(target);
             } else {
                 SESSION.skipCurrent("Bỏ qua block đang chiếm vị trí người chơi");
             }
@@ -423,7 +464,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     occlusionTarget = null;
                     return;
                 }
-                beginPickupWait(target);
+                if (miningNewBlock) {
+                    finishNewBlockTarget(target);
+                    beginPickupWait(target, false);
+                    return;
+                }
+                beginPickupWait(target, true);
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
                 resetBreaking(client);
                 registerFailure("Chưa nhận xác nhận block từ máy chủ");
@@ -502,12 +548,13 @@ public final class AutoMineVNClient implements ClientModInitializer {
         return false;
     }
 
-    private static void beginPickupWait(BlockPos minedPos) {
+    private static void beginPickupWait(BlockPos minedPos, boolean advancesSession) {
         if (!pickupEnabled) {
-            SESSION.markCurrentMined();
+            if (advancesSession) SESSION.markCurrentMined();
             return;
         }
         pendingPickupPos = minedPos.toImmutable();
+        pendingPickupAdvancesSession = advancesSession;
         pickupWaitTicks = 0;
     }
 
@@ -545,18 +592,23 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     private static void finishPendingPickup() {
         if (pendingPickupPos == null) return;
+        boolean advancesSession = pendingPickupAdvancesSession;
         pendingPickupPos = null;
+        pendingPickupAdvancesSession = false;
         pickupWaitTicks = 0;
-        // If paused during pickup wait, keep the current target active.
-        // On resume, tickMining sees the air block and completes it safely.
-        if (SESSION.state() == MiningSession.State.RUNNING) {
+        // Only normal serpentine targets advance session progress; newly placed
+        // priority blocks are extra work and must not count as planned cells.
+        if (advancesSession && SESSION.state() == MiningSession.State.RUNNING) {
             SESSION.markCurrentMined();
         }
     }
 
     private static void clearPendingPickup() {
         occlusionTarget = null;
+        newBlockTargets.clear();
+        queuedNewBlocks.clear();
         pendingPickupPos = null;
+        pendingPickupAdvancesSession = false;
         pickupWaitTicks = 0;
         pendingFloorPos = null;
         floorConfirmTicks = 0;
@@ -569,6 +621,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 && !client.world.getBlockState(occlusionTarget).isAir()) {
             return occlusionTarget;
         }
+        if (client.world != null) discardInactiveNewTargets(client);
+        if (!newBlockTargets.isEmpty()) return newBlockTargets.peekFirst();
         return SESSION.currentTarget();
     }
 
