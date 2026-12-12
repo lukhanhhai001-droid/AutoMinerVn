@@ -64,6 +64,18 @@ class RouteFollowerTest {
         assertFalse(follower.hasRoute());
     }
 
+
+    @Test
+    void allowsCardinalOneBlockSlopeForLayerTransition() {
+        RouteFollower follower = new RouteFollower();
+        BlockPos start = new BlockPos(0, 5, 0);
+        BlockPos lower = new BlockPos(1, 4, 0);
+        assertTrue(follower.setRoute(List.of(start, lower)));
+        assertEquals(lower, follower.nextWaypoint());
+        assertTrue(follower.confirmReached(lower));
+        assertTrue(follower.isComplete());
+    }
+
     @Test
     void routeSnapshotDoesNotChangeWhenCallerMutatesInputList() {
         RouteFollower follower = new RouteFollower();
