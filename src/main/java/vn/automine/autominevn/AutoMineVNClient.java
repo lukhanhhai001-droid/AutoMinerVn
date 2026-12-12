@@ -13,6 +13,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
@@ -45,24 +48,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
-            if (world.isClient() && player.isSneaking() && hand == Hand.MAIN_HAND) {
-                MinecraftClient.getInstance().setScreen(new AutoMineVNMenuScreen(
-                    () -> selectCorner(MinecraftClient.getInstance(), true),
-                    () -> selectCorner(MinecraftClient.getInstance(), false),
-                    () -> toggleMining(MinecraftClient.getInstance()),
-                    () -> stopMining(MinecraftClient.getInstance()),
-                    () -> togglePickup(MinecraftClient.getInstance())
-                ));
-                return ActionResult.SUCCESS;
-            }
-            return ActionResult.PASS;
-        });
-
         KeyBinding.Category category =
             KeyBinding.Category.create(Identifier.of("autominevn", "controls"));
-        KeyBinding openMenu = KeyBindingHelper.registerKeyBinding(
-            new KeyBinding("key.autominevn.open_menu", GLFW.GLFW_KEY_M, category));
         KeyBinding selectB1 = KeyBindingHelper.registerKeyBinding(
             new KeyBinding("key.autominevn.select_b1", GLFW.GLFW_KEY_G, category));
         KeyBinding selectB2 = KeyBindingHelper.registerKeyBinding(
@@ -123,15 +110,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null || client.world == null) return;
-            while (openMenu.wasPressed()) {
-                client.setScreen(new AutoMineVNMenuScreen(
-                    () -> selectCorner(client, true),
-                    () -> selectCorner(client, false),
-                    () -> toggleMining(client),
-                    () -> stopMining(client),
-                    () -> togglePickup(client)
-                ));
-            }
             while (selectB1.wasPressed()) {
                 resetBreaking(client);
                 clearPendingPickup();
