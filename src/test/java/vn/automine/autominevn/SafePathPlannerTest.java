@@ -93,7 +93,7 @@ class SafePathPlannerTest {
         BlockPos goal = new BlockPos(250, 5, 199);
 
         assertTrue(SafePathPlanner.findPath(
-            largeArea, start, goal, pos -> true, (from, to) -> false
+            largeArea, start, goal, pos -> true, (from, to) -> true
         ).isEmpty());
     }
 }
