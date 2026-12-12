@@ -5,6 +5,11 @@ plugins {
 version = project.mod_version
 group = project.maven_group
 base { archivesName = project.archives_base_name }
+loom {
+    mixin {
+        defaultRefmapName = "autominevn.refmap.json"
+    }
+}
 repositories {
     mavenCentral()
     maven { url = 'https://maven.terraformersmc.com/' }
@@ -14,6 +19,7 @@ dependencies {
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    annotationProcessor "net.fabricmc:sponge-mixin:0.15.4+mixin.0.8.7"
     modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
     testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.10.2"
