@@ -50,7 +50,21 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {\n            if (world.isClient && player.isSneaking() && hand == Hand.MAIN_HAND) {\n                MinecraftClient.getInstance().setScreen(new AutoMineVNMenuScreen(\n                    () -> selectCorner(MinecraftClient.getInstance(), true),\n                    () -> selectCorner(MinecraftClient.getInstance(), false),\n                    () -> toggleMining(MinecraftClient.getInstance()),\n                    () -> stopMining(MinecraftClient.getInstance()),\n                    () -> togglePickup(MinecraftClient.getInstance())\n                ));\n                return ActionResult.SUCCESS;\n            }\n            return ActionResult.PASS;\n        });\n\n        KeyBinding.Category category =
+        UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (world.isClient && player.isSneaking() && hand == Hand.MAIN_HAND) {
+                MinecraftClient.getInstance().setScreen(new AutoMineVNMenuScreen(
+                    () -> selectCorner(MinecraftClient.getInstance(), true),
+                    () -> selectCorner(MinecraftClient.getInstance(), false),
+                    () -> toggleMining(MinecraftClient.getInstance()),
+                    () -> stopMining(MinecraftClient.getInstance()),
+                    () -> togglePickup(MinecraftClient.getInstance())
+                ));
+                return ActionResult.SUCCESS;
+            }
+            return ActionResult.PASS;
+        });
+
+        KeyBinding.Category category =
             KeyBinding.Category.create(Identifier.of("autominevn", "controls"));
         KeyBinding selectB1 = KeyBindingHelper.registerKeyBinding(
             new KeyBinding("key.autominevn.select_b1", GLFW.GLFW_KEY_G, category));
