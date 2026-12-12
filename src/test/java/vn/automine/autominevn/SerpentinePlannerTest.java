@@ -40,6 +40,21 @@ class SerpentinePlannerTest {
     }
 
     @Test
+    void reversedCornersStillProduceUniquePositionsInsideSelection() {
+        AreaSelection area = new AreaSelection();
+        area.setFirst(new BlockPos(4, 2, 3));
+        area.setSecond(new BlockPos(2, 1, 1));
+
+        List<BlockPos> plan = SerpentinePlanner.createPlan(area);
+
+        assertEquals(area.blockCount(), plan.size());
+        assertEquals(plan.size(), plan.stream().distinct().count());
+        assertTrue(plan.stream().allMatch(area::contains));
+        assertEquals(new BlockPos(2, 2, 1), plan.get(0));
+        assertEquals(new BlockPos(2, 1, 1), plan.get(plan.size() - 1));
+    }
+
+    @Test
     void selectionContainsBothCornersAndCountsInclusiveVolume() {
         AreaSelection area = new AreaSelection();
         area.setFirst(new BlockPos(2, 3, 4));
