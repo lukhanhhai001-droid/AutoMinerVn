@@ -133,7 +133,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
 
         Vec3d center = Vec3d.ofCenter(target);
-        double reach = client.interactionManager.getReachDistance();
+        double reach = client.player.getBlockInteractionRange();
         if (client.player.getEyePos().squaredDistanceTo(center) > reach * reach) {
             resetBreaking(client);
             SESSION.markCurrentFailed("Block ngoài tầm với — hãy di chuyển lại gần");
