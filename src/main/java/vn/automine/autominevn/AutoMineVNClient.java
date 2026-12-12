@@ -58,12 +58,18 @@ public final class AutoMineVNClient implements ClientModInitializer {
             if (client.player == null || client.world == null) return;
             while (selectB1.wasPressed()) {
                 resetBreaking(client);
+                clearPendingPickup();
+                if (SESSION.state() == MiningSession.State.RUNNING
+                        || SESSION.state() == MiningSession.State.PAUSED) SESSION.stop();
                 AREA.setFirst(client.player.getBlockPos());
                 client.player.sendMessage(Text.literal("Auto MineVN: Đã chọn B1 tại "
                     + formatPos(AREA.first())), false);
             }
             while (selectB2.wasPressed()) {
                 resetBreaking(client);
+                clearPendingPickup();
+                if (SESSION.state() == MiningSession.State.RUNNING
+                        || SESSION.state() == MiningSession.State.PAUSED) SESSION.stop();
                 AREA.setSecond(client.player.getBlockPos());
                 client.player.sendMessage(Text.literal("Auto MineVN: Đã chọn B2 tại "
                     + formatPos(AREA.second()) + " — " + AREA.blockCount() + " block"), false);
@@ -76,6 +82,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
                         || SESSION.state() == MiningSession.State.COMPLETED
                         || SESSION.state() == MiningSession.State.ERROR) {
                     resetBreaking(client);
+                    clearPendingPickup();
+                    failureCooldownTicks = 0;
                     SESSION.start(AREA);
                     client.player.sendMessage(Text.literal("Auto MineVN: "
                         + SESSION.statusMessage() + " — kế hoạch " + SESSION.total() + " block"), false);
@@ -88,6 +96,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             while (stop.wasPressed()) {
                 resetBreaking(client);
+                clearPendingPickup();
                 SESSION.stop();
                 client.player.sendMessage(Text.literal("Auto MineVN: Đã dừng"), false);
             }
@@ -240,7 +249,16 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (pendingPickupPos == null) return;
         pendingPickupPos = null;
         pickupWaitTicks = 0;
-        SESSION.markCurrentMined();
+        // If paused during pickup wait, keep the current target active.
+        // On resume, tickMining sees the air block and completes it safely.
+        if (SESSION.state() == MiningSession.State.RUNNING) {
+            SESSION.markCurrentMined();
+        }
+    }
+
+    private static void clearPendingPickup() {
+        pendingPickupPos = null;
+        pickupWaitTicks = 0;
     }
 
     private static void registerFailure(String reason) {
