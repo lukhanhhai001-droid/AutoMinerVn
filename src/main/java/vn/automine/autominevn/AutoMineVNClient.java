@@ -318,11 +318,23 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        // Aim low on the side face. Aiming near the block center made the
-        // ray enter near the upper edge when the player stood beside it,
-        // often hitting the block above instead of the adjacent target.
+        // Aim at the center of the side face that faces the player.
+        // A point in the block center can be hidden by the block above when
+        // the view ray crosses the target's upper edge from an adjacent tile.
+        BlockPos playerBlock = client.player.getBlockPos();
+        double aimX = target.getX() + 0.5;
+        double aimZ = target.getZ() + 0.5;
+        if (playerBlock.getX() < target.getX()) {
+            aimX = target.getX() + 0.02;
+        } else if (playerBlock.getX() > target.getX()) {
+            aimX = target.getX() + 0.98;
+        } else if (playerBlock.getZ() < target.getZ()) {
+            aimZ = target.getZ() + 0.02;
+        } else if (playerBlock.getZ() > target.getZ()) {
+            aimZ = target.getZ() + 0.98;
+        }
         Vec3d center = new Vec3d(
-            target.getX() + 0.5, target.getY() + 0.10, target.getZ() + 0.5
+            aimX, target.getY() + 0.50, aimZ
         );
         boolean standingNextToTarget =
             Math.abs(client.player.getBlockPos().getX() - target.getX())
