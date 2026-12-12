@@ -241,6 +241,17 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static void tickMining(MinecraftClient client) {
         if (client.interactionManager == null || failureCooldownTicks > 0) return;
         BlockPos sessionTarget = SESSION.currentTarget();
+        // Fast-forward over already-empty cells in bounded batches. A large
+        // selected cuboid may contain many air blocks; checking only one per
+        // tick makes target discovery needlessly slow.
+        int emptyCellsScanned = 0;
+        while (sessionTarget != null && emptyCellsScanned < 256
+                && AREA.contains(sessionTarget)
+                && client.world.getBlockState(sessionTarget).isAir()) {
+            SESSION.markCurrentMined();
+            emptyCellsScanned++;
+            sessionTarget = SESSION.currentTarget();
+        }
         if (sessionTarget == null) {
             resetBreaking(client);
             return;
@@ -364,7 +375,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             BlockState blockerState = client.world.getBlockState(blocker);
             // Mine only a real obstruction that belongs to the selected cuboid.
             // Never tunnel through blocks outside the user's selected region.
-            if (!miningObstruction && AREA.contains(blocker)
+            if (AREA.contains(blocker)
                     && !blockerState.isAir()
                     && blocker.getY() >= sessionTarget.getY()
                     && !blocker.equals(sessionTarget)) {
