@@ -310,10 +310,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
             resetBreaking(client);
         }
         BlockPos newBlockTarget = newBlockTargets.peekFirst();
-        boolean miningNewBlock = newBlockTarget != null;
-        boolean miningObstruction = !miningNewBlock && occlusionTarget != null;
-        BlockPos target = miningNewBlock ? newBlockTarget
-            : (miningObstruction ? occlusionTarget : sessionTarget);
+        // A physical obstruction must be cleared before the newly queued block
+        // behind it can be reached. New blocks still preempt the normal plan.
+        boolean miningObstruction = occlusionTarget != null;
+        boolean miningNewBlock = !miningObstruction && newBlockTarget != null;
+        BlockPos target = miningObstruction ? occlusionTarget
+            : (miningNewBlock ? newBlockTarget : sessionTarget);
         BlockState state = client.world.getBlockState(target);
         if (state.isAir()) {
             resetBreaking(client);
