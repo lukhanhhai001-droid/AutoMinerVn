@@ -1,7 +1,6 @@
 package vn.automine.autominevn;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -23,7 +22,7 @@ public final class MiningMovementController {
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
         if (client == null || client.player == null || client.world == null
-                || client.options == null || target == null) {
+                || client.options == null || area == null || target == null) {
             stop(client);
             return Result.BLOCKED;
         }
