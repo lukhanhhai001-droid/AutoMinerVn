@@ -29,6 +29,21 @@ class MiningSessionTest {
     }
 
     @Test
+    void activePlanUsesSnapshotOfSelectedCorners() {
+        AreaSelection area = new AreaSelection();
+        area.setFirst(new BlockPos(0, 2, 0));
+        area.setSecond(new BlockPos(1, 2, 0));
+        MiningSession session = new MiningSession();
+        session.start(area);
+
+        area.setFirst(new BlockPos(20, 2, 20));
+        area.setSecond(new BlockPos(30, 2, 30));
+
+        assertEquals(2, session.total());
+        assertEquals(new BlockPos(0, 2, 0), session.currentTarget());
+    }
+
+    @Test
     void pausesAfterRetryLimitWithoutAdvancingProgress() {
         AreaSelection area = new AreaSelection();
         area.setFirst(new BlockPos(0, 0, 0));
