@@ -70,8 +70,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 if (SESSION.state() == MiningSession.State.RUNNING
                         || SESSION.state() == MiningSession.State.PAUSED) SESSION.stop();
                 AREA.setSecond(client.player.getBlockPos());
+                long selectedBlocks = AREA.blockCount();
+                String limitNotice = selectedBlocks > AreaSelection.MAX_BLOCKS
+                    ? " — VƯỢT GIỚI HẠN 1.000.000 BLOCK, hãy chọn vùng nhỏ hơn" : "";
                 client.player.sendMessage(Text.literal("Auto MineVN: Đã chọn B2 tại "
-                    + formatPos(AREA.second()) + " — " + AREA.blockCount() + " block"), false);
+                    + formatPos(AREA.second()) + " — " + selectedBlocks + " block" + limitNotice), false);
             }
             while (runPause.wasPressed()) {
                 if (!AREA.isComplete()) {
