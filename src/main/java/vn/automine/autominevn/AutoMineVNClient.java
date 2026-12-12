@@ -256,6 +256,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
     public static void onBlockAppeared(BlockPos pos) {
         if (pos == null || SESSION.state() != MiningSession.State.RUNNING || !AREA.contains(pos)) return;
         BlockPos immutable = pos.toImmutable();
+        // Do not re-queue the temporary support block that this mod itself placed.
+        if (immutable.equals(pendingFloorPos)) return;
         if (queuedNewBlocks.add(immutable)) newBlockTargets.addFirst(immutable);
         if (immutable.equals(occlusionTarget)) occlusionTarget = null;
     }
