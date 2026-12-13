@@ -185,8 +185,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 // Newly placed blocks take priority even while the previous
                 // target's drops are being collected. Resume that pickup wait
                 // after the priority queue has been cleared.
-                if (false) tickPickupWait(client);
-                else tickMining(client);
+                tickMining(client);
             }
             if (++hudTicker >= 10) {
                 hudTicker = 0;
