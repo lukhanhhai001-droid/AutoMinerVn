@@ -56,9 +56,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
     }
     private static final ArrayDeque<PickupTask> deferredPickupTasks = new ArrayDeque<>();
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
-    private static BlockPos pendingFloorPos;
-    private static int floorConfirmTicks;
-    private static int floorPlacementCooldown;
 
     @Override
     public void onInitializeClient() {
@@ -256,10 +253,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
     public static void onBlockAppeared(BlockPos pos) {
         if (pos == null || SESSION.state() != MiningSession.State.RUNNING || !AREA.contains(pos)) return;
         BlockPos immutable = pos.toImmutable();
-        // Do not re-queue the temporary support block that this mod itself placed.
-        if (immutable.equals(pendingFloorPos)) return;
-        if (queuedNewBlocks.add(immutable)) newBlockTargets.addFirst(immutable);
-        if (immutable.equals(occlusionTarget)) occlusionTarget = null;
+        // Automatic block-placement / newly-placed-block priority is disabled.
+        // The selected serpentine target remains the only mining target.
     }
 
     private static void discardInactiveNewTargets(MinecraftClient client) {
@@ -351,11 +346,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         if (MiningSafetyScanner.hasMissingGround(
                 client.world, client.player.getBlockPos(), client.player.isOnGround())) {
+            // Never place support blocks automatically. Wait for a safe, grounded position.
             resetBreaking(client);
-            if (!tickFloorPlacement(client)) {
-                registerFailure("Chưa thể đặt nền an toàn; sẽ tự thử lại",
-                    !miningObstruction && !miningNewBlock);
-            }
+            registerFailure("Vị trí đứng chưa an toàn; không tự đặt block", 
+                !miningObstruction && !miningNewBlock);
             return;
         }
 
@@ -381,9 +375,25 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        // First honor the player's current view: if the vanilla ray already
-        // hits the exact target, begin mining immediately without unnecessary
-        // camera movement.
+        // Always approach to a same-height tile exactly one block beside the
+        // target before aiming or mining. Never mine the selected target from afar.
+        boolean standingBesideTarget = feetBlock.getY() == target.getY()
+            && Math.abs(feetBlock.getX() - target.getX())
+                + Math.abs(feetBlock.getZ() - target.getZ()) == 1;
+        if (!standingBesideTarget) {
+            MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+            if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
+                    || movement == MiningMovementController.Result.BLOCKED) {
+                MOVEMENT.stop(client);
+                registerFailure("Không tìm được đường đến ô sát block mục tiêu",
+                    !miningObstruction && !miningNewBlock);
+            }
+            return;
+        }
+        MOVEMENT.stop(client);
+        MOVEMENT.clear();
+
+        // Only after reaching the adjacent tile, test the normal vanilla ray.
         double reach = client.player.getBlockInteractionRange();
         HitResult currentHit = client.player.raycast(reach, 1.0F, false);
         BlockHitResult blockHit = currentHit instanceof BlockHitResult currentBlockHit
@@ -503,77 +513,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
     }
 
-    /**
-     * Places one ordinary block beneath the player only when both the target
-     * cell and clicked support cell are inside the selected cuboid. Mining
-     * remains paused until the world confirms the placed block.
-     */
-    private static boolean tickFloorPlacement(MinecraftClient client) {
-        if (client.interactionManager == null || !client.player.isOnGround()) return false;
-        if (floorPlacementCooldown > 0) {
-            floorPlacementCooldown--;
-            return true;
-        }
-
-        if (pendingFloorPos != null) {
-            BlockState placed = client.world.getBlockState(pendingFloorPos);
-            if (!placed.isAir() && placed.getFluidState().isEmpty()
-                    && !placed.getCollisionShape(client.world, pendingFloorPos).isEmpty()) {
-                pendingFloorPos = null;
-                floorConfirmTicks = 0;
-                return true;
-            }
-            if (++floorConfirmTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
-                pendingFloorPos = null;
-                floorConfirmTicks = 0;
-                floorPlacementCooldown = 20;
-                return false;
-            }
-            return true;
-        }
-
-        BlockPos placePos = client.player.getBlockPos().down();
-        BlockPos supportPos = placePos.down();
-        if (!AREA.contains(placePos) || !AREA.contains(supportPos)) return false;
-
-        BlockState replaceState = client.world.getBlockState(placePos);
-        BlockState supportState = client.world.getBlockState(supportPos);
-        if (!replaceState.isReplaceable() || !replaceState.getFluidState().isEmpty()
-                || client.world.getBlockEntity(placePos) != null
-                || !supportState.getFluidState().isEmpty()
-                || supportState.getCollisionShape(client.world, supportPos).isEmpty()) {
-            return false;
-        }
-
-        int slot = -1;
-        for (int i = 0; i < 9; i++) {
-            ItemStack stack = client.player.getInventory().getStack(i);
-            if (stack.getItem() instanceof BlockItem blockItem) {
-                BlockState candidate = blockItem.getBlock().getDefaultState();
-                if (!candidate.isAir() && candidate.getFluidState().isEmpty()
-                        && !candidate.getCollisionShape(client.world, placePos).isEmpty()) {
-                    slot = i;
-                    break;
-                }
-            }
-        }
-        if (slot < 0) return false;
-
-        client.player.getInventory().setSelectedSlot(slot);
-        Vec3d hitPos = new Vec3d(placePos.getX() + 0.5,
-            supportPos.getY() + 1.0, placePos.getZ() + 0.5);
-        BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, supportPos, false);
-        ActionResult result = client.interactionManager.interactBlock(
-            client.player, Hand.MAIN_HAND, hit);
-        if (result.isAccepted()) {
-            pendingFloorPos = placePos.toImmutable();
-            floorConfirmTicks = 0;
-            return true;
-        }
-        floorPlacementCooldown = 20;
-        return false;
-    }
-
     private static void beginPickupWait(BlockPos minedPos, boolean advancesSession) {
         if (!pickupEnabled) {
             if (advancesSession) SESSION.markCurrentMined();
@@ -656,9 +595,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
         pendingPickupAdvancesSession = false;
         deferredPickupTasks.clear();
         pickupWaitTicks = 0;
-        pendingFloorPos = null;
-        floorConfirmTicks = 0;
-        floorPlacementCooldown = 0;
     }
 
     private static BlockPos getActiveTarget(MinecraftClient client) {
