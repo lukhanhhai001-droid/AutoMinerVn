@@ -89,6 +89,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static boolean layerTransitionPending;
     private static int pendingLayerY;
     private static int layerTransitionTicks;
+    // A validated standing tile and visible side block used to walk to a safe 3×3 shaft location.
+    private record DescentApproach(BlockPos target, BlockPos stand) {}
+    private static DescentApproach descentApproach;
 
 
     @Override
@@ -639,6 +642,41 @@ public final class AutoMineVNClient implements ClientModInitializer {
         return layerTargets.remove(bestIndex);
     }
 
+    /**
+     * Find the nearest safe standing tile whose complete 3×3 footprint is inside
+     * the selected area and has a visible side block that can anchor a normal route.
+     */
+    private static DescentApproach findDescentApproach(MinecraftClient client) {
+        if (client.player == null || client.world == null || !AREA.isComplete()) return null;
+        BlockPos origin = client.player.getBlockPos();
+        double reach = AutoMineVNConfig.effectiveReach(client.player.getBlockInteractionRange());
+        for (int radius = 0; radius <= 12; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    BlockPos stand = origin.add(dx, 0, dz);
+                    if (stand.getX() - 1 < AREA.minX() || stand.getX() + 1 > AREA.maxX()
+                            || stand.getZ() - 1 < AREA.minZ() || stand.getZ() + 1 > AREA.maxZ()
+                            || stand.getY() - 1 < AREA.minY() || stand.getY() - 1 > AREA.maxY()
+                            || !MiningSafetyScanner.isSafeWalkingPosition(client.world, stand)) continue;
+
+                    for (int[] side : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        BlockPos anchor = stand.add(side[0], -1, side[1]);
+                        if (!AREA.contains(anchor)) continue;
+                        BlockState state = client.world.getBlockState(anchor);
+                        if (state.isAir() || state.getHardness(client.world, anchor) < 0.0F
+                                || MiningSafetyScanner.inspectTarget(client.world, anchor) != null) continue;
+                        var plan = MiningApproachPlanner.findPlanAt(
+                            client.world, AREA, origin, anchor, stand,
+                            client.player.getEyePos(), reach, client.player);
+                        if (plan.isPresent()) return new DescentApproach(anchor.toImmutable(), stand.toImmutable());
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
     /** Build a 3×3 shaft below the player; clear the eight outer blocks before the center support. */
     private static boolean prepareDescentTargets(MinecraftClient client) {
         if (client.player == null || !client.player.isOnGround()) return false;
@@ -678,6 +716,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         layerTransitionPending = true;
         pendingLayerY = activeLayerY - 1;
         layerTransitionTicks = 0;
+        descentApproach = null;
         SESSION.setCurrentTarget(null);
         resetBreaking(client);
         MOVEMENT.stop(client);
@@ -696,38 +735,83 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static boolean tickLayerTransition(MinecraftClient client) {
         if (!layerTransitionPending || client.player == null) return true;
         layerTransitionTicks++;
-        MOVEMENT.stop(client);
 
-        // Stage 1: while safely standing, prepare and mine the 3×3 shaft FIRST.
-        // Do not wait for the player to fall: without a shaft there is nothing to fall through.
+        // Stage 1: find a safe 3×3 footprint, walk to its center, stop completely,
+        // and only then start clearing the shaft. Never wait for a fall before digging.
         if (!descendingLayer) {
             if (!client.player.isOnGround()) {
-                if (layerTransitionTicks < 80) return false;
                 MOVEMENT.stop(client);
+                if (layerTransitionTicks < 80) return false;
                 client.player.sendMessage(Text.literal(
-                    "Auto MineVN: Chưa đứng vững để bắt đầu đào lối xuống 3×3; tạm dừng chuyển tầng"), true);
+                    "Auto MineVN: Chưa đứng vững để chuyển tầng; đã dừng để tránh đi vòng"), true);
                 SESSION.stop();
                 layerTransitionPending = false;
                 return false;
             }
 
-            if (prepareDescentTargets(client) && !descentTargets.isEmpty()) {
+            if (descentApproach == null) {
+                descentApproach = findDescentApproach(client);
+                if (descentApproach == null) {
+                    MOVEMENT.stop(client);
+                    client.player.sendMessage(Text.literal(
+                        "Auto MineVN: Không tìm thấy vị trí an toàn có đủ diện tích 3×3 trong vùng đã chọn"), true);
+                    SESSION.stop();
+                    layerTransitionPending = false;
+                    return false;
+                }
+            }
+
+            BlockPos stand = descentApproach.stand();
+            double dx = stand.getX() + 0.5 - client.player.getX();
+            double dz = stand.getZ() + 0.5 - client.player.getZ();
+            boolean centered = stand.equals(client.player.getBlockPos())
+                && dx * dx + dz * dz <= 0.0100;
+            if (!centered) {
+                MiningMovementController.Result move = MOVEMENT.tick(
+                    client, AREA, descentApproach.target(), stand);
+                if (move == MiningMovementController.Result.ARRIVED) {
+                    MOVEMENT.stop(client);
+                    MOVEMENT.clear();
+                } else if (move == MiningMovementController.Result.NO_SAFE_ROUTE
+                        || move == MiningMovementController.Result.BLOCKED
+                        || move == MiningMovementController.Result.STUCK) {
+                    MOVEMENT.stop(client);
+                    MOVEMENT.clear();
+                    client.player.sendMessage(Text.literal(
+                        "Auto MineVN: Đường đến vị trí đào giếng 3×3 bị chặn; đã dừng để không chạy vòng"), true);
+                    SESSION.stop();
+                    layerTransitionPending = false;
+                    return false;
+                } else {
+                    return false;
+                }
+            }
+
+            MOVEMENT.stop(client);
+            MOVEMENT.clear();
+            if (!prepareDescentTargets(client)) {
+                client.player.sendMessage(Text.literal(
+                    "Auto MineVN: Không thể chuẩn bị lối xuống 3×3 tại vị trí đã chọn"), true);
+                SESSION.stop();
+                layerTransitionPending = false;
+                return false;
+            }
+            descentApproach = null;
+            if (!descentTargets.isEmpty()) {
                 layerTransitionPending = false;
                 layerTransitionTicks = 0;
                 SESSION.setCurrentTarget(null);
-                MOVEMENT.stop(client);
-                MOVEMENT.clear();
                 client.player.sendMessage(Text.literal(
-                    "Auto MineVN: Đã đứng yên, bắt đầu đào lối 3×3 xuống lớp " + pendingLayerY), true);
+                    "Auto MineVN: Đã đến vị trí phù hợp, đứng yên và đào lối 3×3 xuống lớp " + pendingLayerY), true);
                 return false;
             }
 
-            // The 3×3 opening is already air. Switch to the landing stage and
-            // wait for gravity to place the player on the next floor.
+            // The opening is already clear; wait for gravity to place the player below.
             descendingLayer = true;
             layerTransitionTicks = 0;
         }
 
+        MOVEMENT.stop(client);
         // Stage 2: the shaft is open; only start scanning after landing.
         double desiredFeetY = pendingLayerY;
         boolean reachedNextHeight = client.player.getY() <= desiredFeetY + 0.05;
