@@ -154,10 +154,10 @@ public final class MiningApproachPlanner {
             World world, Entity entity, Vec3d eye, BlockPos target, double reach) {
         var shape = world.getBlockState(target).getOutlineShape(world, target);
         var bounds = shape.getBoundingBox();
-        if (bounds.isEmpty()) {
+        if ((bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY || bounds.maxZ <= bounds.minZ)) {
             bounds = world.getBlockState(target).getCollisionShape(world, target).getBoundingBox();
         }
-        if (bounds.isEmpty()) return false;
+        if ((bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY || bounds.maxZ <= bounds.minZ)) return false;
 
         double minX = target.getX() + bounds.minX + 0.001;
         double minY = target.getY() + bounds.minY + 0.001;
