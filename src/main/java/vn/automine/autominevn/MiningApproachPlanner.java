@@ -89,6 +89,48 @@ public final class MiningApproachPlanner {
         return Optional.empty();
     }
 
+
+    /**
+     * Builds a route to one exact standing tile chosen by the serpentine plan.
+     * Never substitutes a neighboring side tile: the previous route cell is required.
+     */
+    public static Optional<Plan> findPlanAt(
+            World world, AreaSelection area, BlockPos currentFeet, BlockPos target,
+            BlockPos requiredFeet, Vec3d currentEyePosition, double interactionReach,
+            Entity raycastEntity) {
+        if (world == null || area == null || !area.isComplete()
+                || currentFeet == null || target == null || requiredFeet == null
+                || currentEyePosition == null || raycastEntity == null
+                || !Double.isFinite(interactionReach) || interactionReach <= 0
+                || !area.contains(target)) return Optional.empty();
+
+        int horizontal = Math.abs(requiredFeet.getX() - target.getX())
+            + Math.abs(requiredFeet.getZ() - target.getZ());
+        int vertical = Math.abs(requiredFeet.getY() - target.getY());
+        if (horizontal != 1 || vertical > 1
+                || !MiningSafetyScanner.isSafeWalkingPosition(world, requiredFeet)) {
+            return Optional.empty();
+        }
+
+        double safeReach = Math.max(0.1, interactionReach - 0.30);
+        Vec3d eye = eyePositionAt(requiredFeet);
+        if (eye.squaredDistanceTo(Vec3d.ofCenter(target)) > safeReach * safeReach
+                || !hasExactLineOfSight(world, raycastEntity, eye, target, safeReach)) {
+            return Optional.empty();
+        }
+
+        Optional<List<BlockPos>> route =
+            MiningSafetyScanner.findSafePathFromAnywhere(world, currentFeet, requiredFeet);
+        return route.map(path -> new Plan(requiredFeet, path));
+    }
+
+    /** True only when centered on the required route-predecessor tile. */
+    public static boolean isExactApproachPosition(World world, Entity entity, BlockPos feet,
+            BlockPos target, BlockPos requiredFeet, Vec3d eye, double reach) {
+        if (requiredFeet == null || !requiredFeet.equals(feet)) return false;
+        return isApproachPosition(world, entity, feet, target, eye, reach);
+    }
+
     /** True when the player's current tile is a safe, reachable approach to this target. */
     public static boolean isApproachPosition(World world, Entity entity, BlockPos feet,
                                               BlockPos target, Vec3d eye, double reach) {
