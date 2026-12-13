@@ -19,18 +19,18 @@ public final class AutoMineVNSettingsScreen extends Screen {
         int width = Math.min(190, this.width - 24);
         int x = center - width / 2;
 
-        addSettingButtons(center, this.height / 2 - 55,
+        addSettingButtons(center, this.height / 2 - 44,
             () -> AutoMineVNConfig.changeRouteReplanSeconds(-5),
             () -> AutoMineVNConfig.changeRouteReplanSeconds(5));
-        addSettingButtons(center, this.height / 2 - 5,
+        addSettingButtons(center, this.height / 2 + 1,
             () -> AutoMineVNConfig.changeMiningDistance(-1),
             () -> AutoMineVNConfig.changeMiningDistance(1));
-        addSettingButtons(center, this.height / 2 + 45,
+        addSettingButtons(center, this.height / 2 + 46,
             () -> AutoMineVNConfig.changeMiningReach(-1),
             () -> AutoMineVNConfig.changeMiningReach(1));
 
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Quay lại"), b -> this.close())
-            .dimensions(x, this.height / 2 + 88, width, 20).build());
+            .dimensions(x, this.height / 2 + 82, width, 20).build());
     }
 
     private void addSettingButtons(int center, int y, Runnable decrease, Runnable increase) {
@@ -57,9 +57,9 @@ public final class AutoMineVNSettingsScreen extends Screen {
         context.drawCenteredTextWithShadow(this.textRenderer, this.title,
             center, this.height / 2 - 94, 0x55FFFF);
 
-        int routeY = this.height / 2 - 50;
-        int distanceY = this.height / 2;
-        int reachY = this.height / 2 + 50;
+        int routeY = this.height / 2 - 62;
+        int distanceY = this.height / 2 - 17;
+        int reachY = this.height / 2 + 28;
         context.drawCenteredTextWithShadow(this.textRenderer,
             Text.literal("Thời gian vẽ lại lộ trình: " + AutoMineVNConfig.routeReplanSeconds + " giây"),
             center, routeY, 0xFFFFFF);
@@ -71,7 +71,7 @@ public final class AutoMineVNSettingsScreen extends Screen {
             center, reachY, 0xFFFFFF);
         context.drawCenteredTextWithShadow(this.textRenderer,
             Text.literal("Không vượt tầm tương tác vanilla / máy chủ"),
-            center, this.height / 2 + 76, 0xAAAAAA);
+            center, this.height / 2 + 68, 0xAAAAAA);
         super.render(context, mouseX, mouseY, delta);
     }
 
