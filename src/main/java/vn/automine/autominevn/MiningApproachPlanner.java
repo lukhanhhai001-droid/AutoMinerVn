@@ -13,12 +13,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Finds a safe standing tile exactly two horizontal block-steps from the
- * target, from which a vanilla ray can hit it. Planning only: never moves the player.
+ * Finds a safe standing tile within vanilla interaction reach of the target,
+ * preferring positions farther away when they are closer to the player. Planning only.
  */
 public final class MiningApproachPlanner {
-    private static final int HORIZONTAL_SEARCH_RADIUS = 2;
-    private static final int MIN_HORIZONTAL_MANHATTAN = 2;
+    private static final int HORIZONTAL_SEARCH_RADIUS = 4;
+    private static final int MIN_HORIZONTAL_MANHATTAN = 1;
+    private static final int MAX_HORIZONTAL_MANHATTAN = 6;
     private static final int[] FEET_Y_OFFSETS = {-1, 0, 1};
 
     private MiningApproachPlanner() {}
@@ -57,7 +58,8 @@ public final class MiningApproachPlanner {
             for (int dx = -HORIZONTAL_SEARCH_RADIUS; dx <= HORIZONTAL_SEARCH_RADIUS; dx++) {
                 for (int dz = -HORIZONTAL_SEARCH_RADIUS; dz <= HORIZONTAL_SEARCH_RADIUS; dz++) {
                     int horizontalDistance = Math.abs(dx) + Math.abs(dz);
-                    if (horizontalDistance != MIN_HORIZONTAL_MANHATTAN) continue;
+                    if (horizontalDistance < MIN_HORIZONTAL_MANHATTAN
+                            || horizontalDistance > MAX_HORIZONTAL_MANHATTAN) continue;
 
                     BlockPos feet = target.add(dx, dy, dz);
                     if (!MiningSafetyScanner.isSafeWalkingPosition(world, feet)) continue;
@@ -70,8 +72,10 @@ public final class MiningApproachPlanner {
             }
         }
 
-        // Prefer the closest reachable approach, then the one requiring the
-        // least vertical adjustment. Route planning is attempted in that order.
+        // Try positions nearest to the player first. The reach and exact-ray checks
+        // above guarantee that a farther standing tile is still a legal vanilla hit.
+        // This avoids walking all the way beside a target when it is already
+        // mineable from the player's current vicinity.
         candidates.sort(Comparator
             .comparingInt((BlockPos feet) -> manhattan(currentFeet, feet))
             .thenComparingInt(feet -> Math.abs(feet.getY() - currentFeet.getY()))
