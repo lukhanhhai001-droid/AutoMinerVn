@@ -13,12 +13,12 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Finds a safe, reachable standing tile from which a vanilla ray can hit the
- * exact target block. Planning only: this class never moves the player.
+ * Finds a safe standing tile exactly two horizontal block-steps from the
+ * target, from which a vanilla ray can hit it. Planning only: never moves the player.
  */
 public final class MiningApproachPlanner {
-    private static final int HORIZONTAL_SEARCH_RADIUS = 3;
-    private static final int MAX_HORIZONTAL_MANHATTAN = 4;
+    private static final int HORIZONTAL_SEARCH_RADIUS = 2;
+    private static final int MIN_HORIZONTAL_MANHATTAN = 2;
     private static final int[] FEET_Y_OFFSETS = {-1, 0, 1};
 
     private MiningApproachPlanner() {}
@@ -57,8 +57,7 @@ public final class MiningApproachPlanner {
             for (int dx = -HORIZONTAL_SEARCH_RADIUS; dx <= HORIZONTAL_SEARCH_RADIUS; dx++) {
                 for (int dz = -HORIZONTAL_SEARCH_RADIUS; dz <= HORIZONTAL_SEARCH_RADIUS; dz++) {
                     int horizontalDistance = Math.abs(dx) + Math.abs(dz);
-                    if (horizontalDistance == 0
-                            || horizontalDistance > MAX_HORIZONTAL_MANHATTAN) continue;
+                    if (horizontalDistance != MIN_HORIZONTAL_MANHATTAN) continue;
 
                     BlockPos feet = target.add(dx, dy, dz);
                     if (!MiningSafetyScanner.isSafeWalkingPosition(world, feet)) continue;
