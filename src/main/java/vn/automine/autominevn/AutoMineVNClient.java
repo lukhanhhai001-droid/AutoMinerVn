@@ -286,7 +286,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // selected cuboid may contain many air blocks; checking only one per
         // tick makes target discovery needlessly slow.
         int emptyCellsScanned = 0;
-        while (newBlockTargets.isEmpty() && sessionTarget != null && emptyCellsScanned < 256
+        while (newBlockTargets.isEmpty() && sessionTarget != null && emptyCellsScanned < 512
                 && AREA.contains(sessionTarget)
                 && client.world.getBlockState(sessionTarget).isAir()) {
             SESSION.markCurrentMined();
