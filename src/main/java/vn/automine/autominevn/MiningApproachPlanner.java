@@ -107,11 +107,9 @@ public final class MiningApproachPlanner {
         int horizontal = Math.abs(requiredFeet.getX() - target.getX())
             + Math.abs(requiredFeet.getZ() - target.getZ());
         int vertical = Math.abs(requiredFeet.getY() - target.getY());
-        // Normal route cells stand one block horizontally from the target.
-        // At the start of a lower layer, stand in the air cell directly above
-        // its first block so that block can be mined as the descent support.
-        boolean directAbove = horizontal == 0 && requiredFeet.equals(target.up());
-        if ((!directAbove && (horizontal != 1 || vertical > 1))
+        // Every fixed route stand must be a side tile, never the block above
+        // the target. Layer-entry targets use findPlan() to choose a safe side tile.
+        if (horizontal != 1 || vertical > 1
                 || !MiningSafetyScanner.isSafeWalkingPosition(world, requiredFeet)) {
             return Optional.empty();
         }
@@ -144,8 +142,7 @@ public final class MiningApproachPlanner {
         int horizontal = Math.abs(feet.getX() - target.getX())
             + Math.abs(feet.getZ() - target.getZ());
         int vertical = Math.abs(feet.getY() - target.getY());
-        boolean directAbove = horizontal == 0 && feet.equals(target.up());
-        if (!directAbove && (horizontal != 1 || vertical > 1)) return false;
+        if (horizontal != 1 || vertical > 1) return false;
         // A valid side tile is not enough: require the player to stand centered
         // within that exact block so the mining line is straight and not skewed.
         double centerDx = feet.getX() + 0.5 - entity.getX();
