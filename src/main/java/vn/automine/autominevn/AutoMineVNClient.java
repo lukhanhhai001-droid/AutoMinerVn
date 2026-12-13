@@ -698,25 +698,51 @@ public final class AutoMineVNClient implements ClientModInitializer {
         layerTransitionTicks++;
         MOVEMENT.stop(client);
 
-        // First transition: settle on the next layer, then cut a 3×3 shaft.
-        // Second transition: the shaft is already open, so wait until the player drops through it.
-        double desiredFeetY = descendingLayer ? pendingLayerY : pendingLayerY + 1.0;
+        // Stage 1: while safely standing, prepare and mine the 3×3 shaft FIRST.
+        // Do not wait for the player to fall: without a shaft there is nothing to fall through.
+        if (!descendingLayer) {
+            if (!client.player.isOnGround()) {
+                if (layerTransitionTicks < 80) return false;
+                MOVEMENT.stop(client);
+                client.player.sendMessage(Text.literal(
+                    "Auto MineVN: Chưa đứng vững để bắt đầu đào lối xuống 3×3; tạm dừng chuyển tầng"), true);
+                SESSION.stop();
+                layerTransitionPending = false;
+                return false;
+            }
+
+            if (prepareDescentTargets(client) && !descentTargets.isEmpty()) {
+                layerTransitionPending = false;
+                layerTransitionTicks = 0;
+                SESSION.setCurrentTarget(null);
+                MOVEMENT.stop(client);
+                MOVEMENT.clear();
+                client.player.sendMessage(Text.literal(
+                    "Auto MineVN: Đã đứng yên, bắt đầu đào lối 3×3 xuống lớp " + pendingLayerY), true);
+                return false;
+            }
+
+            // The 3×3 opening is already air. Switch to the landing stage and
+            // wait for gravity to place the player on the next floor.
+            descendingLayer = true;
+            layerTransitionTicks = 0;
+        }
+
+        // Stage 2: the shaft is open; only start scanning after landing.
+        double desiredFeetY = pendingLayerY;
         boolean reachedNextHeight = client.player.getY() <= desiredFeetY + 0.05;
         boolean settledAtNextLayer = reachedNextHeight && client.player.isOnGround();
-        if (!settledAtNextLayer && layerTransitionTicks < 80) return false;
-
-        if (!descendingLayer && settledAtNextLayer
-                && prepareDescentTargets(client) && !descentTargets.isEmpty()) {
-            layerTransitionPending = false;
-            layerTransitionTicks = 0;
-            SESSION.setCurrentTarget(null);
-            MOVEMENT.clear();
+        if (!settledAtNextLayer) {
+            if (layerTransitionTicks < 100) return false;
+            MOVEMENT.stop(client);
             client.player.sendMessage(Text.literal(
-                "Auto MineVN: Đang đào giếng 3×3 xuống lớp " + pendingLayerY), true);
+                "Auto MineVN: Chưa rơi xuống tầng kế tiếp; dừng để tránh chạy vòng hoặc đào sai tầng"), true);
+            SESSION.stop();
+            layerTransitionPending = false;
             return false;
         }
 
-        // No shaft needed (edge/air) or the 3×3 shaft has been cleared and the player has dropped.
+        // The player has landed through the completed 3×3 shaft.
         activeLayerY = pendingLayerY;
         layerTargets.clear();
         descentTargets.clear();
