@@ -151,8 +151,7 @@ public final class MiningSafetyScanner {
      */
     public static Optional<List<BlockPos>> findSafePathFromAnywhere(
             World world, BlockPos start, BlockPos goal) {
-        if (world == null || start == null || goal == null
-                || Math.abs((long)start.getY() - goal.getY()) > 64L) {
+        if (world == null || start == null || goal == null) {
             return Optional.empty();
         }
         int margin = 24;
@@ -160,17 +159,13 @@ public final class MiningSafetyScanner {
         int maxX = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(start.getX(), goal.getX()) + margin);
         int minZ = (int)Math.max(Integer.MIN_VALUE, (long)Math.min(start.getZ(), goal.getZ()) - margin);
         int maxZ = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(start.getZ(), goal.getZ()) + margin);
-        // Once a layer has been reached, keep all travel on that same feet-Y.
-        // A vertical transition is allowed only when moving to the next layer's
-        // standing height (or when approaching from a different starting height).
-        boolean sameLayer = start.getY() == goal.getY();
+        // Allow validated one-block rises and drops even when start and goal
+        // share a Y level; otherwise a single stair or shallow ridge can make
+        // an otherwise reachable target appear to have no route.
         return SafePathPlanner.findPathWithinBounds(
             start, goal, minX, maxX, minZ, maxZ,
-            feet -> (!sameLayer || feet.getY() == goal.getY())
-                && isSafeWalkingPosition(world, feet),
-            (from, to) -> (!sameLayer || (from.getY() == goal.getY()
-                    && to.getY() == goal.getY()))
-                && isSafeWalkingStep(world, from, to)
+            feet -> isSafeWalkingPosition(world, feet),
+            MiningSafetyScanner::isSafeWalkingStep
         );
     }
 
