@@ -99,6 +99,11 @@ public final class MiningApproachPlanner {
             + Math.abs(feet.getZ() - target.getZ());
         int vertical = Math.abs(feet.getY() - target.getY());
         if (horizontal != 1 || vertical > 1) return false;
+        // A valid side tile is not enough: require the player to stand centered
+        // within that exact block so the mining line is straight and not skewed.
+        double centerDx = feet.getX() + 0.5 - entity.getX();
+        double centerDz = feet.getZ() + 0.5 - entity.getZ();
+        if (centerDx * centerDx + centerDz * centerDz > 0.0100) return false;
         double safeReach = Math.max(0.1, reach - 0.30);
         return eye.squaredDistanceTo(Vec3d.ofCenter(target)) <= safeReach * safeReach
             && hasExactLineOfSight(world, entity, eye, target, safeReach);
