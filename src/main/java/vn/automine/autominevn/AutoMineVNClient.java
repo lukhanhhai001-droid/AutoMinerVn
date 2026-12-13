@@ -324,7 +324,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             ? currentBlockHit : null;
 
         // Descend naturally through the selected layers: when the next target
-        // is the support block directly under the player's feet, look straight
+        // is the selected block directly under the player's feet, look straight
         // down and mine it with the normal vanilla raycast. Only do this when
         // another selected layer exists below and that lower block is solid,
         // so the player lands safely inside the selected cuboid.
