@@ -397,6 +397,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
                         SESSION.setCurrentTarget(target);
                         miningDescentBlock = true;
                     } else {
+                        // The center support is mined last; wait for the player
+                        // to land on the next layer before scanning it.
+                        if (!client.player.isOnGround()) return;
                         advanceToLowerLayer(client);
                         return;
                     }
