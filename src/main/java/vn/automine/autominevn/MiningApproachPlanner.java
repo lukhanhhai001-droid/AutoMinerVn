@@ -59,6 +59,7 @@ public final class MiningApproachPlanner {
         // Early exit avoids up to three unnecessary searches per block.
         List<BlockPos> candidates = java.util.Arrays.stream(STANDING_OFFSETS)
             .map(target::add)
+            .filter(feet -> !feet.equals(currentFeet))
             .filter(feet -> MiningSafetyScanner.isSafeWalkingPosition(world, feet))
             .filter(feet -> eyePositionAt(feet).squaredDistanceTo(targetCenter) <= reachSquared)
             .sorted(Comparator.comparingInt(feet ->
