@@ -15,13 +15,15 @@ class MiningSessionTest {
 
         session.start(area);
         assertEquals(MiningSession.State.RUNNING, session.state());
-        assertEquals(new BlockPos(0, 2, 0), session.currentTarget());
+        assertNull(session.currentTarget());
         assertEquals(0, session.completed());
 
+        session.setCurrentTarget(new BlockPos(0, 2, 0));
         session.markCurrentMined();
         assertEquals(1, session.completed());
-        assertEquals(new BlockPos(1, 2, 0), session.currentTarget());
+        assertNull(session.currentTarget());
 
+        session.setCurrentTarget(new BlockPos(1, 2, 0));
         session.markCurrentMined();
         assertEquals(MiningSession.State.COMPLETED, session.state());
         assertEquals(100, session.progressPercent());
@@ -71,6 +73,7 @@ class MiningSessionTest {
         area.setSecond(new BlockPos(1, 2, 0));
         MiningSession session = new MiningSession();
         session.start(area);
+        session.setCurrentTarget(new BlockPos(0, 2, 0));
 
         area.setFirst(new BlockPos(20, 2, 20));
         area.setSecond(new BlockPos(30, 2, 30));
@@ -86,6 +89,7 @@ class MiningSessionTest {
         area.setSecond(new BlockPos(0, 0, 0));
         MiningSession session = new MiningSession();
         session.start(area);
+        session.setCurrentTarget(new BlockPos(0, 0, 0));
 
         for (int attempt = 1; attempt <= 20; attempt++) {
             assertTrue(session.markCurrentFailed("temporary " + attempt));
@@ -102,6 +106,7 @@ class MiningSessionTest {
         area.setSecond(new BlockPos(3, 5, 7));
         MiningSession session = new MiningSession();
         session.start(area);
+        session.setCurrentTarget(new BlockPos(3, 5, 7));
         session.togglePause();
 
         assertEquals(MiningSession.State.PAUSED, session.state());
@@ -118,10 +123,12 @@ class MiningSessionTest {
         area.setSecond(new BlockPos(1, 0, 0));
         MiningSession session = new MiningSession();
         session.start(area);
+        session.setCurrentTarget(new BlockPos(0, 0, 0));
 
         assertTrue(session.markCurrentFailed("temporary"));
         assertEquals(1, session.retriesForCurrent());
         session.markCurrentMined();
+        session.setCurrentTarget(new BlockPos(1, 0, 0));
 
         assertEquals(1, session.completed());
         assertEquals(0, session.retriesForCurrent());
@@ -136,6 +143,7 @@ class MiningSessionTest {
         MiningSession session = new MiningSession();
         session.start(area);
         BlockPos expected = new BlockPos(4, 2, 7);
+        session.setCurrentTarget(expected);
 
         assertTrue(session.markCurrentFailed("not confirmed"));
         assertEquals(expected, session.currentTarget());
