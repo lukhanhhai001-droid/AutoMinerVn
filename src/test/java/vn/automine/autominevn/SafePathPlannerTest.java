@@ -113,7 +113,7 @@ class SafePathPlannerTest {
     void searchStopsAtConfiguredVisitedNodeLimit() {
         AreaSelection largeArea = new AreaSelection();
         largeArea.setFirst(new BlockPos(0, 5, 0));
-        largeArea.setSecond(new BlockPos(250, 5, 199));
+        largeArea.setSecond(new BlockPos(500, 5, 399));
         BlockPos start = new BlockPos(0, 5, 0);
         BlockPos goal = new BlockPos(250, 5, 199);
 
