@@ -705,6 +705,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         activeLayerY = pendingLayerY;
         layerTargets.clear();
+        descentTargets.clear();
+        descendingLayer = false;
+        descentCenter = null;
         layerScanIndex = 0L;
         layerScanComplete = false;
         layerTransitionPending = false;
