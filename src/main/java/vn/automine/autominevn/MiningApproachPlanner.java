@@ -138,8 +138,9 @@ public final class MiningApproachPlanner {
         int horizontal = Math.abs(feet.getX() - target.getX())
             + Math.abs(feet.getZ() - target.getZ());
         int vertical = feet.getY() - target.getY();
+        // Never stand directly above a target; require a cardinal side tile.
         boolean validApproach = (vertical == 0 && horizontal == 1)
-            || (vertical == 1 && horizontal <= 1);
+            || (vertical == 1 && horizontal == 1);
         if (!validApproach) return false;
         // A valid side tile is not enough: require the player to stand centered
         // within that exact block so the mining line is straight and not skewed.
