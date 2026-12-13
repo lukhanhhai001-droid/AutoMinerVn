@@ -334,10 +334,21 @@ public final class AutoMineVNClient implements ClientModInitializer {
             beginPickupWait(pos, false);
             return;
         }
-        if (pos.equals(SESSION.currentTarget())) {
+        if (descendingLayer && descentTargets.contains(pos)) {
+            removeDescentTarget(pos);
             resetBreaking(client);
             completeCell(pos);
             SESSION.markCurrentMined();
+            SESSION.setCurrentTarget(null);
+            beginPickupWait(pos, false);
+            return;
+        }
+        if (pos.equals(SESSION.currentTarget())) {
+            if (descendingLayer) removeDescentTarget(pos);
+            resetBreaking(client);
+            completeCell(pos);
+            SESSION.markCurrentMined();
+            SESSION.setCurrentTarget(null);
             beginPickupWait(pos, false);
         }
     }
@@ -398,13 +409,26 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     scanCurrentLayer(client);
                     if (!layerScanComplete) return;
                 }
-                if (!layerTargets.isEmpty()) {
+                if (descendingLayer) {
+                    if (!descentTargets.isEmpty()) {
+                        target = descentTargets.get(0);
+                        SESSION.setCurrentTarget(target);
+                    } else {
+                        beginLayerTransition(client);
+                        return;
+                    }
+                } else if (!layerTargets.isEmpty()) {
                     target = chooseNearestTarget(client);
                     SESSION.setCurrentTarget(target);
                 } else if (activeLayerY > AREA.minY()) {
-                    // Finish this entire layer, then wait for a stable landing before scanning below.
-                    beginLayerTransition(client);
-                    return;
+                    // Clear a 3×3 shaft after finishing this layer, then drop one layer.
+                    if (prepareDescentTargets(client) && !descentTargets.isEmpty()) {
+                        target = descentTargets.get(0);
+                        SESSION.setCurrentTarget(target);
+                    } else {
+                        beginLayerTransition(client);
+                        return;
+                    }
                 } else {
                     SESSION.finishIfComplete();
                     return;
@@ -616,40 +640,29 @@ public final class AutoMineVNClient implements ClientModInitializer {
         return layerTargets.remove(bestIndex);
     }
 
-    /** Build the 3×3 descent patch directly below the player's feet, clipped to the selected cuboid. */
+    /** Build a 3×3 shaft below the player; clear the eight outer blocks before the center support. */
     private static boolean prepareDescentTargets(MinecraftClient client) {
-        // Wait until the player has fallen onto the next layer. Otherwise the
-        // 3×3 scan would inspect the just-cleared layer above and skip descent.
-        if (!client.player.isOnGround()
-                || client.player.getBlockPos().getY() > activeLayerY) return false;
+        if (client.player == null || !client.player.isOnGround()) return false;
         descendingLayer = true;
         descentTargets.clear();
         int y = client.player.getBlockPos().getY() - 1;
         int cx = client.player.getBlockPos().getX();
         int cz = client.player.getBlockPos().getZ();
         descentCenter = new BlockPos(cx, y, cz);
-        ArrayList<BlockPos> outer = new ArrayList<>();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 BlockPos pos = new BlockPos(cx + dx, y, cz + dz);
                 if (!AREA.contains(pos) || completedCells.contains(pos)) continue;
                 if (client.world.getBlockState(pos).isAir()) {
-                    completeCell(pos);
-                    SESSION.markCurrentMined();
-                } else if (dx == 0 && dz == 0) {
-                    // The support under the player is mined last so the player can clear
-                    // the surrounding eight blocks before dropping to the next layer.
-                    continue;
-                } else {
-                    outer.add(pos);
+                    if (completedCells.add(pos)) SESSION.markCurrentMined();
+                } else if (dx != 0 || dz != 0) {
+                    descentTargets.add(pos.toImmutable());
                 }
             }
         }
-        Collections.shuffle(outer, RANDOM);
-        descentTargets.addAll(outer);
         if (AREA.contains(descentCenter) && !completedCells.contains(descentCenter)
                 && !client.world.getBlockState(descentCenter).isAir()) {
-            descentTargets.add(descentCenter);
+            descentTargets.add(descentCenter.toImmutable());
         } else if (AREA.contains(descentCenter) && completedCells.add(descentCenter)) {
             SESSION.markCurrentMined();
         }
@@ -714,9 +727,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return null;
         }
 
-        // Sample the complete visible volume rather than relying on only seven
-        // center/face points. This is more reliable for slabs, stairs, fences,
-        // thin blocks and targets viewed from above or below.
+        // Aim only at the four side faces; the top and bottom faces are excluded.
         double minX = target.getX() + bounds.minX + 0.002;
         double minY = target.getY() + bounds.minY + 0.002;
         double minZ = target.getZ() + bounds.minZ + 0.002;
@@ -724,27 +735,29 @@ public final class AutoMineVNClient implements ClientModInitializer {
         double maxY = target.getY() + bounds.maxY - 0.002;
         double maxZ = target.getZ() + bounds.maxZ - 0.002;
         double[] samples = {0.18, 0.50, 0.82};
-
+        ArrayList<Vec3d> sidePoints = new ArrayList<>();
+        for (double fy : samples) {
+            for (double fz : samples) {
+                sidePoints.add(new Vec3d(minX, minY + (maxY - minY) * fy, minZ + (maxZ - minZ) * fz));
+                sidePoints.add(new Vec3d(maxX, minY + (maxY - minY) * fy, minZ + (maxZ - minZ) * fz));
+            }
+            for (double fx : samples) {
+                sidePoints.add(new Vec3d(minX + (maxX - minX) * fx, minY + (maxY - minY) * fy, minZ));
+                sidePoints.add(new Vec3d(minX + (maxX - minX) * fx, minY + (maxY - minY) * fy, maxZ));
+            }
+        }
         Vec3d bestPoint = null;
         double bestDistance = Double.MAX_VALUE;
-        for (double fx : samples) {
-            for (double fy : samples) {
-                for (double fz : samples) {
-                    Vec3d point = new Vec3d(
-                        minX + (maxX - minX) * fx,
-                        minY + (maxY - minY) * fy,
-                        minZ + (maxZ - minZ) * fz
-                    );
-                    double distance = eye.squaredDistanceTo(point);
-                    if (distance >= bestDistance) continue;
-                    BlockHitResult hit = client.world.raycast(new net.minecraft.world.RaycastContext(
-                        eye, point, net.minecraft.world.RaycastContext.ShapeType.OUTLINE,
-                        net.minecraft.world.RaycastContext.FluidHandling.NONE, client.player));
-                    if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(target)) {
-                        bestPoint = point;
-                        bestDistance = distance;
-                    }
-                }
+        for (Vec3d point : sidePoints) {
+            double distance = eye.squaredDistanceTo(point);
+            if (distance >= bestDistance) continue;
+            BlockHitResult hit = client.world.raycast(new net.minecraft.world.RaycastContext(
+                eye, point, net.minecraft.world.RaycastContext.ShapeType.OUTLINE,
+                net.minecraft.world.RaycastContext.FluidHandling.NONE, client.player));
+            if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(target)
+                    && hit.getSide().getAxis() != Direction.Axis.Y) {
+                bestPoint = point;
+                bestDistance = distance;
             }
         }
         return bestPoint;
