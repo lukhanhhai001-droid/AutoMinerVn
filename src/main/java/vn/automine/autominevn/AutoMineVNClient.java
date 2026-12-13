@@ -425,20 +425,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
         boolean enteringLowerLayer = !miningObstruction && !miningNewBlock
             && target.equals(sessionTarget) && SESSION.completed() > 0
             && blocksPerLayer > 0 && SESSION.completed() % blocksPerLayer == 0;
-        // At each lower-layer entry, approach the first target from directly
-        // above it. Once centered and grounded, mine that exact support block
-        // to drop one level; never mine a different block under the player.
-        boolean centeredOverFeet = Math.pow(feetBlock.getX() + 0.5 - client.player.getX(), 2)
-                + Math.pow(feetBlock.getZ() + 0.5 - client.player.getZ(), 2) <= 0.0100;
-        boolean miningDescentBlock = !miningObstruction && !miningNewBlock
-            && client.player.isOnGround()
-            && AREA.contains(feetBlock.down())
-            && !feetBlock.down().equals(skippedDescentSupport)
-            && !client.world.getBlockState(feetBlock.down()).isAir()
-            && (enteringLowerLayer
-                ? feetBlock.down().equals(sessionTarget) && centeredOverFeet
-                : sessionTarget.getY() < feetBlock.getY());
-        if (miningDescentBlock) target = feetBlock.down();
+        // Layer transitions must never mine the block beneath the player.
+        // The normal approach planner finds a safe side tile at the lower layer.
+        // Keep the legacy flag false so no other branch can trigger underfoot mining.
+        boolean miningDescentBlock = false;
         BlockState state = client.world.getBlockState(target);
         if (state.isAir()) {
             resetBreaking(client);
@@ -506,22 +496,17 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // Walk to the target's layer or mine the selected support block underfoot,
         // depending on the configured descent mode. Otherwise use a safe side approach.
         double reach = AutoMineVNConfig.effectiveReach(client.player.getBlockInteractionRange());
-        // For ordinary serpentine targets, use the immediately previous route
-        // cell as the only allowed standing tile. Keep the existing free approach
-        // planner for the first cell, priority blocks, obstructions and layer drops.
+        // Ordinary cells require the immediately previous route cell.
+        // The first cell of each lower layer has no predecessor on that layer,
+        // so let the planner find a safe side-standing tile and walk there.
+        // It must never choose the air cell directly above the target.
         BlockPos requiredRouteStand = null;
-        if (!miningObstruction && !miningNewBlock
+        if (!miningObstruction && !miningNewBlock && !enteringLowerLayer
                 && target.equals(sessionTarget) && SESSION.completed() > 0) {
-            if (enteringLowerLayer) {
-                // The first block of a new layer is the descent support.
-                // Stand in the exact air cell above it, then mine straight down.
-                requiredRouteStand = target.up();
-            } else if (!miningDescentBlock) {
-                BlockPos previousRouteCell =
-                    SerpentinePlanner.positionAt(AREA, SESSION.completed() - 1);
-                if (previousRouteCell != null && previousRouteCell.getY() == target.getY()) {
-                    requiredRouteStand = previousRouteCell;
-                }
+            BlockPos previousRouteCell =
+                SerpentinePlanner.positionAt(AREA, SESSION.completed() - 1);
+            if (previousRouteCell != null && previousRouteCell.getY() == target.getY()) {
+                requiredRouteStand = previousRouteCell;
             }
         }
         boolean atApproach = miningObstruction || miningDescentBlock
