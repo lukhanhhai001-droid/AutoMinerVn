@@ -17,13 +17,12 @@ import java.util.Optional;
  * The player walks to that adjacent tile before mining with vanilla reach.
  */
 public final class MiningApproachPlanner {
-    private static final int HORIZONTAL_SEARCH_RADIUS = 1;
+    private static final int HORIZONTAL_SEARCH_RADIUS = 2;
     private static final int MIN_HORIZONTAL_MANHATTAN = 1;
-    private static final int MAX_HORIZONTAL_MANHATTAN = 1;
-    // A normal standing tile beside a floor-level target is one block
-// above the target's Y. Also test same-level and lower standing tiles for
-// wall/ceiling targets and uneven terrain.
-// Prefer the normal floor-level standing height first.
+    private static final int MAX_HORIZONTAL_MANHATTAN = 2;
+    // Prefer standing directly on top of the target so it can be mined downward.
+    // If that tile is unsafe or unreachable, try nearby positions up to two
+    // horizontal blocks away, including uneven terrain and wall targets.
     private static final int[] FEET_Y_OFFSETS = {1, 0, -1};
 
     private MiningApproachPlanner() {}
@@ -50,8 +49,19 @@ public final class MiningApproachPlanner {
             return Optional.empty();
         }
 
-        // Only accept a same-height tile exactly one horizontal block away.
-        // Verify the real vanilla ray from that tile can hit the selected block.
+        // First try the tile directly above the target. This lets the player mine
+        // downward from the top surface using ordinary vanilla reach.
+        BlockPos aboveTarget = target.up();
+        if (MiningSafetyScanner.isSafeWalkingPosition(world, aboveTarget)) {
+            Vec3d eye = eyePositionAt(aboveTarget);
+            if (eye.squaredDistanceTo(targetCenter) <= reachSquared
+                    && hasExactLineOfSight(world, raycastEntity, eye, target, safeReach)) {
+                candidates.add(aboveTarget);
+            }
+        }
+
+        // Fallback: approach from a nearby side tile, up to two blocks away.
+        // Every candidate is checked for exact vanilla line of sight.
         double safeReach = Math.max(0.1, interactionReach - 0.30);
         double reachSquared = safeReach * safeReach;
         Vec3d targetCenter = Vec3d.ofCenter(target);
@@ -61,7 +71,8 @@ public final class MiningApproachPlanner {
             for (int dx = -HORIZONTAL_SEARCH_RADIUS; dx <= HORIZONTAL_SEARCH_RADIUS; dx++) {
                 for (int dz = -HORIZONTAL_SEARCH_RADIUS; dz <= HORIZONTAL_SEARCH_RADIUS; dz++) {
                     int horizontalDistance = Math.abs(dx) + Math.abs(dz);
-                    if (horizontalDistance != 1) continue;
+                    if (horizontalDistance < MIN_HORIZONTAL_MANHATTAN
+                            || horizontalDistance > MAX_HORIZONTAL_MANHATTAN) continue;
 
                     BlockPos feet = target.add(dx, dy, dz);
                     if (!MiningSafetyScanner.isSafeWalkingPosition(world, feet)) continue;
@@ -77,7 +88,8 @@ public final class MiningApproachPlanner {
         // Every candidate is directly beside the target; choose the reachable
         // adjacent tile requiring the shortest safe walking route.
         candidates.sort(Comparator
-            .comparingInt((BlockPos feet) -> manhattan(currentFeet, feet))
+            .comparingInt((BlockPos feet) -> feet.equals(aboveTarget) ? 0 : 1)
+            .thenComparingInt(feet -> manhattan(currentFeet, feet))
             .thenComparingInt(feet -> Math.abs(feet.getY() - currentFeet.getY())));
 
         for (BlockPos feet : candidates) {
@@ -86,6 +98,23 @@ public final class MiningApproachPlanner {
             if (route.isPresent()) return Optional.of(new Plan(feet, route.get()));
         }
         return Optional.empty();
+    }
+
+    /** True when the player's current tile is a safe, reachable approach to this target. */
+    public static boolean isApproachPosition(World world, Entity entity, BlockPos feet,
+                                              BlockPos target, Vec3d eye, double reach) {
+        if (world == null || entity == null || feet == null || target == null || eye == null
+                || !Double.isFinite(reach) || reach <= 0
+                || !MiningSafetyScanner.isSafeWalkingPosition(world, feet)) return false;
+        int horizontal = Math.abs(feet.getX() - target.getX())
+            + Math.abs(feet.getZ() - target.getZ());
+        int vertical = Math.abs(feet.getY() - target.getY());
+        if (!feet.equals(target.up())
+                && (horizontal < MIN_HORIZONTAL_MANHATTAN
+                    || horizontal > MAX_HORIZONTAL_MANHATTAN || vertical > 1)) return false;
+        double safeReach = Math.max(0.1, reach - 0.30);
+        return eye.squaredDistanceTo(Vec3d.ofCenter(target)) <= safeReach * safeReach
+            && hasExactLineOfSight(world, entity, eye, target, safeReach);
     }
 
     private static boolean hasExactLineOfSight(
