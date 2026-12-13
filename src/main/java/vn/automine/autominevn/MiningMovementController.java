@@ -53,19 +53,38 @@ public final class MiningMovementController {
                 client.world, area, feet, target, eyePosition, interactionReach,
                 client.player
             );
-            if (plan.isEmpty()) {
+            List<BlockPos> route;
+            Vec3d aimPoint;
+            if (plan.isPresent()) {
+                route = plan.get().route();
+                aimPoint = plan.get().aimPoint();
+            } else if (target.equals(feet.down())) {
+                // Fallback for a block directly under the player's feet:
+                // leave the target cell by walking to a safe cardinal neighbor.
+                // Do not require a successful simulated face ray first; after
+                // reaching the adjacent tile, normal vanilla aiming validates
+                // the exact target before mining it.
+                Optional<List<BlockPos>> escapeRoute =
+                    findFloorEscapeRoute(client, feet, target);
+                if (escapeRoute.isEmpty()) {
+                    stop(client);
+                    clear();
+                    return Result.NO_SAFE_ROUTE;
+                }
+                route = escapeRoute.get();
+                aimPoint = null;
+            } else {
                 stop(client);
                 clear();
                 return Result.NO_SAFE_ROUTE;
             }
-            List<BlockPos> route = plan.get().route();
             if (!follower.setRoute(route)) {
                 stop(client);
                 clear();
                 return Result.NO_SAFE_ROUTE;
             }
             plannedTarget = target.toImmutable();
-            plannedAimPoint = plan.get().aimPoint();
+            plannedAimPoint = aimPoint;
             lastConfirmedPosition = feet.toImmutable();
             ticksWithoutWaypointProgress = 0;
             lastProgressX = client.player.getX();
@@ -156,6 +175,29 @@ public final class MiningMovementController {
         steer(client, waypoint);
         client.options.sprintKey.setPressed(false);
         return Result.MOVING;
+    }
+
+    /**
+     * Finds a safe adjacent standing tile when the active target is the
+     * support block directly beneath the player. This fallback deliberately
+     * does not require a raycast aim point: it only moves the player off the
+     * target, then the normal mining path verifies the exact block hit.
+     */
+    private static Optional<List<BlockPos>> findFloorEscapeRoute(
+            MinecraftClient client, BlockPos feet, BlockPos target) {
+        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        List<BlockPos> bestRoute = null;
+        for (int[] direction : directions) {
+            BlockPos candidate = target.add(direction[0], 1, direction[1]);
+            if (!MiningSafetyScanner.isSafeWalkingPosition(client.world, candidate)) continue;
+            Optional<List<BlockPos>> route =
+                MiningSafetyScanner.findSafePathFromAnywhere(client.world, feet, candidate);
+            if (route.isPresent()
+                    && (bestRoute == null || route.get().size() < bestRoute.size())) {
+                bestRoute = route.get();
+            }
+        }
+        return Optional.ofNullable(bestRoute);
     }
 
     /**
