@@ -21,10 +21,11 @@ Mở **Mods → Auto MineVN → Configure** (cần Mod Menu tương thích) đ�
 3. Khi sang tầng thấp, có hai kiểu xuống tầng trong **Cài đặt**:
    - **Đi bộ xuống đúng tầng:** tìm đường an toàn để người chơi xuống cao độ của tầng mục tiêu trước khi tiếp tục đào. Khi mục tiêu ở tầng thấp hơn, bộ tìm vị trí đứng không chọn ô đứng phía trên mục tiêu.
    - **Đào block dưới chân:** nếu người chơi đang đứng trên block hỗ trợ thuộc vùng B1–B2 và tầng mục tiêu nằm thấp hơn, mod có thể đào block hỗ trợ ngay dưới chân để người chơi rơi xuống. Block hỗ trợ ngoài vùng chọn sẽ không bị đào; mod chuyển sang tìm đường đi bộ.
-4. Sau khi đến vị trí tiếp cận, mod chỉ đào khi tia ngắm vanilla xác nhận đúng block mục tiêu và block nằm trong tầm tương tác thực tế của người chơi/máy chủ.
-5. Mod chọn công cụ phù hợp trong 9 ô hotbar và giữ lại một phần độ bền dự phòng.
-6. Có thể bật chờ vật phẩm rơi gần block vừa đào. Tiến độ, tầng hiện tại và tọa độ mục tiêu được hiển thị trên HUD/action bar.
-7. Block mới xuất hiện trong vùng chọn có thể được ưu tiên xử lý trước lộ trình đang chạy.
+4. Nếu block mục tiêu bị che bởi vật cản trực tiếp trên đường ngắm, mod có thể tự phá tối đa **2 block cản đường gần phía trước** để mở lối. Chỉ xử lý vật cản nằm trong vùng B1–B2, trong tầm đào vanilla và không có dung nham nguy hiểm gần đó. Block phá mở đường không được tính vào tiến độ vùng đào.
+5. Sau khi đến vị trí tiếp cận, mod chỉ đào khi tia ngắm vanilla xác nhận đúng block mục tiêu và block nằm trong tầm tương tác thực tế của người chơi/máy chủ.
+6. Mod chọn công cụ phù hợp trong 9 ô hotbar và giữ lại một phần độ bền dự phòng.
+7. Có thể bật chờ vật phẩm rơi gần block vừa đào. Tiến độ, tầng hiện tại và tọa độ mục tiêu được hiển thị trên HUD/action bar.
+8. Block mới xuất hiện trong vùng chọn có thể được ưu tiên xử lý trước lộ trình đang chạy.
 
 ## Cài đặt trong game
 
