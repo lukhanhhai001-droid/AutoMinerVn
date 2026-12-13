@@ -45,7 +45,14 @@ public final class MiningApproachPlanner {
             return Optional.empty();
         }
 
-        // Keep a small margin for server position correction and eye-height
+        // Use the live eye-to-feet offset rather than assuming every player
+        // pose has the default 1.62 eye height. This keeps simulated candidate
+        // rays aligned with the actual player's dimensions and pose.
+        double eyeHeight = currentEyePosition.y - currentFeet.getY();
+        if (!Double.isFinite(eyeHeight) || eyeHeight < 1.0 || eyeHeight > 2.5) {
+            return Optional.empty();
+        }
+        // Keep a margin for server position correction and eye-height
         // differences. A candidate is valid only if the target is actually
         // visible from that exact standing position.
         double safeReach = Math.max(0.1, interactionReach - 0.30);
@@ -63,7 +70,7 @@ public final class MiningApproachPlanner {
                     BlockPos feet = target.add(dx, dy, dz);
                     if (!MiningSafetyScanner.isSafeWalkingPosition(world, feet)) continue;
 
-                    Vec3d eye = eyePositionAt(feet);
+                    Vec3d eye = eyePositionAt(feet, eyeHeight);
                     if (eye.squaredDistanceTo(targetCenter) > reachSquared) continue;
                     if (!hasExactLineOfSight(world, raycastEntity, eye, target, safeReach)) continue;
                     candidates.add(feet);
@@ -109,8 +116,9 @@ public final class MiningApproachPlanner {
         return false;
     }
 
-    private static Vec3d eyePositionAt(BlockPos feet) {
-        return new Vec3d(feet.getX() + 0.5, feet.getY() + 1.62, feet.getZ() + 0.5);
+    private static Vec3d eyePositionAt(BlockPos feet, double eyeHeight) {
+        return new Vec3d(feet.getX() + 0.5,
+            feet.getY() + eyeHeight, feet.getZ() + 0.5);
     }
 
     private static int manhattan(BlockPos a, BlockPos b) {

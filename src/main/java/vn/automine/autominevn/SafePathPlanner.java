@@ -93,8 +93,13 @@ public final class SafePathPlanner {
                 || goal.getZ() < minZ || goal.getZ() > maxZ) {
             return Optional.empty();
         }
-        int minY = Math.min(start.getY(), goal.getY()) - 2;
-        int maxY = Math.max(start.getY(), goal.getY()) + 2;
+        // Keep the vertical search corridor wide enough to route over a ridge
+        // or descend into a shallow excavation. The node budget remains the
+        // hard CPU/memory guard, so this does not create an unbounded search.
+        int minY = (int)Math.max(Integer.MIN_VALUE,
+            (long)Math.min(start.getY(), goal.getY()) - 16L);
+        int maxY = (int)Math.min(Integer.MAX_VALUE,
+            (long)Math.max(start.getY(), goal.getY()) + 16L);
         BlockPos origin = start.toImmutable();
         BlockPos destination = goal.toImmutable();
         if (!isSafe.test(origin) || !isSafe.test(destination)) return Optional.empty();
