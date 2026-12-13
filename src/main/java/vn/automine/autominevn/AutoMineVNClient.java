@@ -67,6 +67,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        AutoMineVNConfig.load();
         KeyBinding.Category category =
             KeyBinding.Category.create(Identifier.of("autominevn", "controls"));
         KeyBinding selectB1 = KeyBindingHelper.registerKeyBinding(
@@ -464,7 +465,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         // Prefer standing directly on top of the target and mining downward.
         // If that is not possible, use a safe approach within two horizontal blocks.
-        double reach = client.player.getBlockInteractionRange();
+        double reach = AutoMineVNConfig.effectiveReach(client.player.getBlockInteractionRange());
         boolean atApproach = MiningApproachPlanner.isApproachPosition(
             client.world, client.player, feetBlock, target, client.player.getEyePos(), reach);
         if (!atApproach) {
