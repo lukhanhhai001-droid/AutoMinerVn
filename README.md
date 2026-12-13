@@ -18,8 +18,8 @@ Mở **Mods → Auto MineVN → Configure** (cần Mod Menu tương thích) đ�
 
 1. Chọn hai góc B1 và B2 để tạo vùng hình hộp. Mọi block mục tiêu đều phải nằm bên trong vùng này.
 2. Mod quét từ lớp cao nhất xuống lớp thấp nhất. Mỗi lớp được quét toàn bộ trước khi chuyển xuống lớp kế tiếp.
-3. Trong cùng một lớp, mod luôn chọn block gần nhân vật nhất trước, sau đó tiếp tục với block gần nhất còn lại.
-4. Block nằm ngay dưới chân cũng được xử lý: mod có thể ngắm mặt trên của block và đào bằng thao tác thông thường. Khi đứng trên block mục tiêu, mod chỉ đào nếu tia ngắm vanilla xác nhận đúng block.
+3. Trong cùng một lớp, mod quét nhanh toàn bộ ô rồi chọn block gần nhân vật nhất trước; nếu nhân vật đứng yên, nó vẫn tiếp tục xử lý các block gần nhất còn lại trong lớp đó. Ngân sách quét mỗi tick đã tăng gấp đôi.
+4. Block nằm dưới chân và block có hình dạng không đầy đủ đều được xét theo hình dạng outline thực tế, gồm cỏ, hoa, tuyết phủ/lớp tuyết, thảm và đường ray. Mod tìm điểm ngắm nằm trên bề mặt thật của block thay vì chỉ nhắm tâm khối.
 5. Nếu có block mới xuất hiện trong vùng, mod quét lại lớp đó. Nếu block mới ở cao hơn lớp đang đào, mod tạm dừng mục tiêu cũ và ưu tiên lớp cao hơn trước; block ở lớp thấp hơn sẽ được xử lý khi tới lượt lớp đó.
 6. Nếu block mục tiêu bị che trên đường ngắm, mod có thể kiểm tra nhiều mặt để tìm vật cản gần nhất. Vật cản chỉ được đào nếu nằm trong vùng B1–B2, trong tầm tương tác và theo giới hạn được đặt trong **Cài đặt**. Block mở đường không được tính vào tiến độ vùng đào.
 7. Mod chỉ bắt đầu đào mục tiêu khi tia ngắm vanilla xác nhận đúng block và block nằm trong tầm tương tác thực tế của người chơi/máy chủ.
@@ -39,7 +39,7 @@ Mở **Mods → Auto MineVN → Configure → Cài đặt**.
 | Tự đào block che mục tiêu | Bật | Bật/Tắt |
 | Tự nhặt vật phẩm | Bật | Bật/Tắt |
 
-Khoảng cách đứng khi đào mục tiêu thông thường được cố định ở **1 block**: nhân vật đứng bên cạnh mục tiêu, không đứng trên mục tiêu. Tầm đào cấu hình không thể vượt quá tầm tương tác vanilla do trò chơi cung cấp.
+Khoảng cách đứng khi đào mục tiêu thông thường được cố định ở **1 block**. Mod chọn công cụ có tốc độ tốt nhất trong hotbar, nhưng vẫn có thể đào bằng tay các block không yêu cầu công cụ chuyên dụng. Block vanilla không thể đào (độ cứng âm, ví dụ bedrock/barrier) sẽ được bỏ qua để tránh kẹt. Tầm đào cấu hình không thể vượt quá tầm tương tác vanilla do trò chơi cung cấp.
 
 Các giá trị được lưu trong `config/autominevn.properties`.
 
