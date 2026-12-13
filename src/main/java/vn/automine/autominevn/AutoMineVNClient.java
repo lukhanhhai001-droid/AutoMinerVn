@@ -397,11 +397,13 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
         // If a temporary obstruction was removed or changed to air, resume the
         // original serpentine target immediately without advancing its progress.
-        if (occlusionTarget != null && (occlusionTarget.equals(sessionTarget)
-                || !AREA.contains(occlusionTarget)
-                || client.world.getBlockState(occlusionTarget).isAir())) {
-            occlusionTarget = null;
-            resetBreaking(client);
+        if (occlusionTarget != null) {
+            if (occlusionTarget.equals(sessionTarget) || !AREA.contains(occlusionTarget)) {
+                occlusionTarget = null;
+                resetBreaking(client);
+            } else if (client.world.getBlockState(occlusionTarget).isAir()) {
+                completeOcclusionBlock(client, occlusionTarget);
+            }
         }
         BlockPos newBlockTarget = newBlockTargets.peekFirst();
         // Detect the first solid block between the player and the current target.
