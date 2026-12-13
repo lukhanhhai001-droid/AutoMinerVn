@@ -364,6 +364,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 MOVEMENT.stop(client);
                 registerFailure("Đường tới block bị chặn; đang tính lại hướng tiếp cận",
                     !miningObstruction && !miningNewBlock);
+                if (movement == MiningMovementController.Result.BLOCKED) {
+                    failureCooldownTicks = 5;
+                }
             }
             return;
         }
@@ -401,10 +404,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 * (180.0 / Math.PI)));
             float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
             float pitchDelta = MathHelper.wrapDegrees(pitch - client.player.getPitch());
+            // Snap the view to the selected face in one client tick, then
+            // confirm the exact vanilla ray hit before sending a mining action.
             client.player.setYaw(client.player.getYaw()
-                + MathHelper.clamp(yawDelta, -75.0F, 75.0F));
+                + MathHelper.clamp(yawDelta, -180.0F, 180.0F));
             client.player.setPitch(client.player.getPitch()
-                + MathHelper.clamp(pitchDelta, -50.0F, 50.0F));
+                + MathHelper.clamp(pitchDelta, -90.0F, 90.0F));
 
             // Turn toward the selected face faster, then verify the exact
             // vanilla ray hit before starting the normal mining interaction.
@@ -426,6 +431,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     MOVEMENT.stop(client);
                     registerFailure("Chưa tìm được vị trí an toàn nhìn thấy đúng block mục tiêu",
                         !miningObstruction && !miningNewBlock);
+                    if (movement == MiningMovementController.Result.BLOCKED) {
+                        failureCooldownTicks = 5;
+                    }
                 }
                 return;
             }

@@ -25,11 +25,11 @@ public final class MiningMovementController {
     private double lastProgressZ;
     private boolean jumpStartedForWaypoint;
 
-    private static final int MOVEMENT_TIMEOUT_TICKS = 120;
-    private static final double PROGRESS_EPSILON_SQUARED = 0.0025;
+    private static final int MOVEMENT_TIMEOUT_TICKS = 40;
+    private static final double PROGRESS_EPSILON_SQUARED = 0.0004;
     private static final double WAYPOINT_CENTER_EPSILON_SQUARED = 0.025;
-    private static final float TURN_RATE_DEGREES = 24.0F;
-    private static final float MOVE_ALIGNMENT_DEGREES = 32.0F;
+    private static final float TURN_RATE_DEGREES = 45.0F;
+    private static final float DIRECTION_INPUT_THRESHOLD = 0.38268343F;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
         if (client == null || client.player == null || client.world == null
@@ -84,7 +84,7 @@ public final class MiningMovementController {
         // used to discard the route and cause oscillation.
         if (!client.player.isOnGround()) {
             client.options.jumpKey.setPressed(false);
-            steer(client, waypoint, 30.0F);
+            steer(client, waypoint);
             client.options.sprintKey.setPressed(false);
             return Result.MOVING;
         }
@@ -94,7 +94,7 @@ public final class MiningMovementController {
             double centerDz = waypoint.getZ() + 0.5 - client.player.getZ();
             if (centerDx * centerDx + centerDz * centerDz
                     > WAYPOINT_CENTER_EPSILON_SQUARED) {
-                steer(client, waypoint, MOVE_ALIGNMENT_DEGREES);
+                steer(client, waypoint);
                 return Result.MOVING;
             }
 
@@ -153,7 +153,7 @@ public final class MiningMovementController {
             return Result.BLOCKED;
         }
 
-        steer(client, waypoint, MOVE_ALIGNMENT_DEGREES);
+        steer(client, waypoint);
         client.options.sprintKey.setPressed(false);
         return Result.MOVING;
     }
@@ -162,8 +162,7 @@ public final class MiningMovementController {
      * Turns gradually while allowing forward movement once the heading is
      * close enough. This removes the old rotate-stop-rotate-stop behaviour.
      */
-    private static void steer(MinecraftClient client, BlockPos waypoint,
-                              float movementAlignment) {
+    private static void steer(MinecraftClient client, BlockPos waypoint) {
         double dx = waypoint.getX() + 0.5 - client.player.getX();
         double dz = waypoint.getZ() + 0.5 - client.player.getZ();
         float desiredYaw = (float)(MathHelper.atan2(dz, dx)
@@ -171,13 +170,22 @@ public final class MiningMovementController {
         float yawDelta = MathHelper.wrapDegrees(desiredYaw - client.player.getYaw());
         float yawStep = MathHelper.clamp(yawDelta,
             -TURN_RATE_DEGREES, TURN_RATE_DEGREES);
-        client.player.setYaw(client.player.getYaw() + yawStep);
-        client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 4.0F));
+        float nextYaw = client.player.getYaw() + yawStep;
+        client.player.setYaw(nextYaw);
+        client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 8.0F));
 
-        // Start steering sooner and allow a wider alignment window. The
-        // controller still follows one validated cardinal waypoint at a time,
-        // but no longer spends many ticks rotating in place for small errors.
-        client.options.forwardKey.setPressed(Math.abs(yawDelta) <= movementAlignment);
+        // Translate the waypoint direction into forward/back/strafe input
+        // relative to the current camera yaw. This keeps walking toward the
+        // waypoint while the camera turns, instead of standing still until
+        // alignment is complete. Diagonal input is normalized by Minecraft.
+        float remainingYaw = (float)Math.toRadians(
+            MathHelper.wrapDegrees(desiredYaw - nextYaw));
+        float forward = (float)Math.cos(remainingYaw);
+        float sideways = (float)Math.sin(remainingYaw);
+        client.options.forwardKey.setPressed(forward > DIRECTION_INPUT_THRESHOLD);
+        client.options.backKey.setPressed(forward < -DIRECTION_INPUT_THRESHOLD);
+        client.options.rightKey.setPressed(sideways > DIRECTION_INPUT_THRESHOLD);
+        client.options.leftKey.setPressed(sideways < -DIRECTION_INPUT_THRESHOLD);
         client.options.sprintKey.setPressed(false);
     }
 
@@ -207,6 +215,9 @@ public final class MiningMovementController {
     public void stop(MinecraftClient client) {
         if (client != null && client.options != null) {
             client.options.forwardKey.setPressed(false);
+            client.options.backKey.setPressed(false);
+            client.options.leftKey.setPressed(false);
+            client.options.rightKey.setPressed(false);
             client.options.sprintKey.setPressed(false);
             client.options.jumpKey.setPressed(false);
         }
