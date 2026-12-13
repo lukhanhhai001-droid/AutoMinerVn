@@ -33,13 +33,19 @@ public final class SerpentinePlanner {
 
         long layer = index / blocksPerLayer;
         long withinLayer = index % blocksPerLayer;
-        long row = withinLayer / width;
+        long rowInTraversal = withinLayer / width;
         long offset = withinLayer % width;
 
         int y = (int) (area.maxY() - layer);
+        // Alternate the row order and X direction on every layer. This makes
+        // the first block of the next layer directly below the last block of
+        // the previous layer, allowing a natural one-block descent.
+        long row = (layer & 1L) == 0L
+            ? rowInTraversal
+            : depth - 1L - rowInTraversal;
         int z = (int) (area.minZ() + row);
-        boolean reverse = (row & 1L) != 0L;
-        int x = reverse
+        boolean reverseX = ((row & 1L) != 0L) ^ ((layer & 1L) != 0L);
+        int x = reverseX
             ? (int) (area.maxX() - offset)
             : (int) (area.minX() + offset);
 
