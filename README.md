@@ -18,7 +18,7 @@ Mở **Mods → Auto MineVN → Configure** (cần Mod Menu tương thích) đ�
 
 1. Chọn hai góc B1 và B2 để tạo vùng hình hộp. Mọi block mục tiêu đều phải nằm bên trong vùng này.
 2. Mod quét từ lớp cao nhất xuống lớp thấp nhất. Mỗi lớp được quét toàn bộ trước khi chuyển xuống lớp kế tiếp.
-3. Trong cùng một lớp, mod quét nhanh toàn bộ ô rồi chọn block gần nhân vật nhất trước; nếu nhân vật đứng yên, nó vẫn tiếp tục xử lý các block gần nhất còn lại trong lớp đó. Ngân sách quét mỗi tick đã tăng gấp đôi.
+3. Trong cùng một lớp, mod quét toàn bộ ô rồi chọn block gần nhân vật nhất trước; nếu nhân vật đứng yên, nó vẫn tiếp tục xử lý các block gần nhất còn lại trong lớp đó. Ngân sách quét mỗi tick đã tăng gấp đôi. Nếu mục tiêu không đào được/không có tiến triển trong 5 giây, mod đưa mục tiêu xuống cuối hàng đợi của lớp và chuyển sang block khác; sau đó có thể thử lại mục tiêu cũ.
 4. Block nằm dưới chân và block có hình dạng không đầy đủ đều được xét theo hình dạng outline thực tế, gồm cỏ, hoa, tuyết phủ/lớp tuyết, thảm và đường ray. Mod tìm điểm ngắm nằm trên bề mặt thật của block thay vì chỉ nhắm tâm khối.
 5. Nếu có block mới xuất hiện trong vùng, mod quét lại lớp đó. Nếu block mới ở cao hơn lớp đang đào, mod tạm dừng mục tiêu cũ và ưu tiên lớp cao hơn trước; block ở lớp thấp hơn sẽ được xử lý khi tới lượt lớp đó.
 6. Nếu block mục tiêu bị che trên đường ngắm, mod có thể kiểm tra nhiều mặt để tìm vật cản gần nhất. Vật cản chỉ được đào nếu nằm trong vùng B1–B2, trong tầm tương tác và theo giới hạn được đặt trong **Cài đặt**. Block mở đường không được tính vào tiến độ vùng đào.
