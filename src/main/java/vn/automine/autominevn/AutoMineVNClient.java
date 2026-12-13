@@ -453,11 +453,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (!blockHit.getBlockPos().equals(target)) {
             BlockPos blocker = blockHit.getBlockPos().toImmutable();
             BlockState blockerState = client.world.getBlockState(blocker);
-            // Mine only a real obstruction that belongs to the selected cuboid.
-            // Never tunnel through blocks outside the user's selected region.
+            // Mine any real block that the vanilla ray hits before the active target,
+            // including lower blocks beside/near the target. Restrict this to
+            // the selected cuboid so the bot never tunnels outside the user's region.
             if (AREA.contains(blocker)
                     && !blockerState.isAir()
-                    && blocker.getY() >= target.getY()
                     && !blocker.equals(target)) {
                 occlusionTarget = blocker;
             }
