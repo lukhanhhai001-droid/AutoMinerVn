@@ -139,13 +139,14 @@ class MiningSessionTest {
     void newlyAppearedBlockCanReopenPreviouslyCountedEmptyCell() {
         AreaSelection area = new AreaSelection();
         area.setFirst(new BlockPos(0, 0, 0));
-        area.setSecond(new BlockPos(1, 0, 0));
+        area.setSecond(new BlockPos(2, 0, 0));
         MiningSession session = new MiningSession();
         session.start(area);
 
         session.markCurrentMined();
         session.markCurrentMined();
         assertEquals(2, session.completed());
+        assertEquals(MiningSession.State.RUNNING, session.state());
 
         session.reopenOneCompletedCell();
 
