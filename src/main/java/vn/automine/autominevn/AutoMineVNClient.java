@@ -458,7 +458,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
 
         if (MiningSafetyScanner.hasMissingGround(
-                client.world, client.player.getBlockPos(), client.player.isOnGround())) {
+                client.world, client.player.getBlockPos(), client.player.isOnGround(),
+                client.player.getY())) {
             resetBreaking(client);
             registerFailure("Vị trí đứng chưa an toàn; không tự đặt block", !miningNewBlock);
             return;
