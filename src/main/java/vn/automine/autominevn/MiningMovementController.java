@@ -49,7 +49,8 @@ public final class MiningMovementController {
             Vec3d eyePosition = client.player.getEyePos();
             double interactionReach = client.player.getBlockInteractionRange();
             Optional<MiningApproachPlanner.Plan> plan = MiningApproachPlanner.findPlan(
-                client.world, area, feet, target, eyePosition, interactionReach
+                client.world, area, feet, target, eyePosition, interactionReach,
+                client.player
             );
             if (plan.isEmpty()) {
                 stop(client);
