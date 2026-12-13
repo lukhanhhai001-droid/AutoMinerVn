@@ -597,6 +597,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
      */
     private static boolean tickFloorPlacement(MinecraftClient client) {
         if (client.interactionManager == null || client.player == null) return false;
+        // Do not interfere with a natural layer transition while airborne.
+        // Safety placement is considered only while firmly standing.
+        if (!client.player.isOnGround()) return false;
         if (floorPlacementCooldown > 0) {
             floorPlacementCooldown--;
             return true;
@@ -624,8 +627,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
         BlockPos placePos = feet.down();
         if (!AREA.contains(placePos)) return false;
 
-        // Count the open vertical gap below the placement cell. A single
-        // missing support block is not enough to trigger auto-placement.
+        // Count consecutive empty cells below the player's feet. Require
+        // two full air blocks; a one-block gap must never trigger placement.
         int gapDepth = 0;
         BlockPos scan = placePos;
         while (gapDepth < 16 && client.world.getBlockState(scan).isAir()) {
