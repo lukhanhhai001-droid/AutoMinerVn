@@ -37,7 +37,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static BlockPos occlusionTarget;
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
     // Temporary priority target used to open the next layer directly beneath the player.
-    private static BlockPos floorOverrideTarget;
+    private static BlockPos underFeetMiningTarget;
 
     @Override
     public void onInitializeClient() {
@@ -241,9 +241,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
         // A physical obstruction and the under-feet layer transition take priority.
         boolean miningObstruction = occlusionTarget != null;
-        boolean miningFloorOverride = !miningObstruction && floorOverrideTarget != null;
+        boolean miningUnderFeetTarget = !miningObstruction && underFeetMiningTarget != null;
         BlockPos target = miningObstruction ? occlusionTarget
-            : (miningFloorOverride ? floorOverrideTarget : sessionTarget);
+            : (miningUnderFeetTarget ? underFeetMiningTarget : sessionTarget);
         BlockState state = client.world.getBlockState(target);
         if (state.isAir()) {
             resetBreaking(client);
@@ -251,8 +251,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 occlusionTarget = null;
                 return;
             }
-            if (miningFloorOverride) {
-                floorOverrideTarget = null;
+            if (miningUnderFeetTarget) {
+                underFeetMiningTarget = null;
                 return;
             }
             if (!miningObstruction) SESSION.markCurrentMined();
@@ -262,8 +262,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
         String hazard = MiningSafetyScanner.inspectTarget(client.world, target);
         if (hazard != null) {
             resetBreaking(client);
-            if (miningFloorOverride) {
-                floorOverrideTarget = null;
+            if (miningUnderFeetTarget) {
+                underFeetMiningTarget = null;
                 client.player.sendMessage(Text.literal(
                     "Auto MineVN: Không đào block dưới chân vì không an toàn: " + hazard), true);
                 return;
@@ -273,9 +273,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        // Do not place temporary support blocks when the mined floor opens.
-        // Let vanilla gravity carry the player through the cleared layer; the
-        // next target is then handled by the normal approach / under-feet logic.
+        // No block placement is performed. The player descends only through normal
+        // world physics after the selected block has been mined.
 
         if (!ensureSuitableTool(client, state)) {
             resetBreaking(client);
@@ -340,7 +339,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
                         || movement == MiningMovementController.Result.BLOCKED) {
                     MOVEMENT.stop(client);
-                    queueUnderFeetFloorTarget(client, target);
+                    queueUnderFeetMiningTarget(client, target);
                     registerFailure("Không có nền an toàn để xuống lớp dưới",
                         !miningObstruction);
                 }
@@ -380,7 +379,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     || movement == MiningMovementController.Result.BLOCKED) {
                 MOVEMENT.stop(client);
                 if (movement == MiningMovementController.Result.NO_SAFE_ROUTE) {
-                    queueUnderFeetFloorTarget(client, target);
+                    queueUnderFeetMiningTarget(client, target);
                 }
                 registerFailure("Đường tới block bị chặn; đang tính lại hướng tiếp cận",
                     !miningObstruction);
@@ -450,7 +449,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                         || movement == MiningMovementController.Result.BLOCKED) {
                     MOVEMENT.stop(client);
                     if (movement == MiningMovementController.Result.NO_SAFE_ROUTE) {
-                        queueUnderFeetFloorTarget(client, target);
+                        queueUnderFeetMiningTarget(client, target);
                     }
                     registerFailure("Chưa tìm được vị trí an toàn nhìn thấy đúng block mục tiêu",
                         !miningObstruction);
@@ -489,8 +488,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     occlusionTarget = null;
                     return;
                 }
-                if (miningFloorOverride) {
-                    floorOverrideTarget = null;
+                if (miningUnderFeetTarget) {
+                    underFeetMiningTarget = null;
                     return;
                 }
                 if (!miningObstruction) SESSION.markCurrentMined();
@@ -507,21 +506,21 @@ public final class AutoMineVNClient implements ClientModInitializer {
      * solid selected block directly under the player so the miner can open
      * a descent shaft rather than repeatedly trying the unreachable waypoint.
      */
-    private static void queueUnderFeetFloorTarget(MinecraftClient client, BlockPos failedTarget) {
+    private static void queueUnderFeetMiningTarget(MinecraftClient client, BlockPos failedTarget) {
         if (client == null || client.player == null || failedTarget == null
-                || floorOverrideTarget != null) return;
+                || underFeetMiningTarget != null) return;
         BlockPos feet = BlockPos.ofFloored(client.player.getX(),
             client.player.getY() - 0.05, client.player.getZ());
         BlockPos underFeet = feet.down();
         if (!AREA.contains(underFeet) || underFeet.getY() <= AREA.minY()
                 || underFeet.equals(failedTarget)
                 || client.world.getBlockState(underFeet).isAir()) return;
-        floorOverrideTarget = underFeet.toImmutable();
+        underFeetMiningTarget = underFeet.toImmutable();
     }
 
     private static void clearMiningTransientState() {
         occlusionTarget = null;
-        floorOverrideTarget = null;
+        underFeetMiningTarget = null;
     }
 
     private static BlockPos getActiveTarget(MinecraftClient client) {
