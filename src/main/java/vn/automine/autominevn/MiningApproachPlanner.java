@@ -20,7 +20,11 @@ public final class MiningApproachPlanner {
     private static final int HORIZONTAL_SEARCH_RADIUS = 1;
     private static final int MIN_HORIZONTAL_MANHATTAN = 1;
     private static final int MAX_HORIZONTAL_MANHATTAN = 1;
-    private static final int[] FEET_Y_OFFSETS = {0};
+    // A normal standing tile beside a floor-level target is one block
+// above the target's Y. Also test same-level and lower standing tiles for
+// wall/ceiling targets and uneven terrain.
+// Prefer the normal floor-level standing height first.
+    private static final int[] FEET_Y_OFFSETS = {1, 0, -1};
 
     private MiningApproachPlanner() {}
 
