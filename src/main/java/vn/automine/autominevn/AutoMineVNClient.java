@@ -64,7 +64,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static int priorityLayerY = Integer.MIN_VALUE;
     private static long priorityLayerScanIndex;
     private static boolean priorityLayerScanning;
-    private static final int PRIORITY_SCAN_BUDGET_PER_TICK = 18432;
+    private static final int PRIORITY_SCAN_BUDGET_PER_TICK = 36864;
     private static boolean pendingPickupAdvancesSession;
     private record PickupTask(BlockPos pos, boolean advancesSession) {
         private PickupTask { pos = pos.toImmutable(); }
@@ -467,12 +467,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
 
         BlockPos feet = client.player.getBlockPos();
-        if (target.equals(feet) || target.equals(feet.up())) {
-            resetBreaking(client);
-            if (miningNewBlock) finishNewBlockTarget(target);
-            else registerFailure("Mục tiêu đang chiếm vị trí người chơi", true);
-            return;
-        }
+        // Partial blocks (plants, snow layers, etc.) may share the player's
+        // feet/head cell. Let the normal approach planner find a safe side tile
+        // instead of silently discarding those valid targets.
 
         double reach = AutoMineVNConfig.effectiveReach(client.player.getBlockInteractionRange());
         BlockHitResult blockHit = null;
@@ -494,33 +491,23 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         MOVEMENT.stop(client);
         MOVEMENT.clear();
-        boolean miningFromAbove = feet.getY() == target.getY() + 1;
-        if (miningFromAbove) {
-            Vec3d aimPoint = findVisibleDescentAimPoint(client, target);
-            if (aimPoint == null) {
-                queuePathObstruction(client, target);
-                resetBreaking(client);
-                if (occlusionTarget == null) {
-                    registerFailure("Chưa nhìn thấy mặt trên của block dưới chân", !miningNewBlock);
-                }
-                return;
-            }
+        // Aim at the actual outline of the block, not its cube center. This
+        // supports thin/partial blocks such as snow layers, grass, flowers,
+        // carpets, rails and other non-full-cube shapes.
+        Vec3d aimPoint = findVisibleAimPoint(client, target);
+        if (aimPoint != null) {
             aimAt(client, aimPoint);
             HitResult hit = client.player.raycast(reach, 1.0F, false);
             if (hit instanceof BlockHitResult block && block.getBlockPos().equals(target)) {
                 blockHit = block;
             }
         } else {
-            HitResult hit = client.player.raycast(reach, 1.0F, false);
-            if (hit instanceof BlockHitResult block && block.getBlockPos().equals(target)) {
-                blockHit = block;
-            } else {
-                aimAt(client, Vec3d.ofCenter(target));
-                hit = client.player.raycast(reach, 1.0F, false);
-                if (hit instanceof BlockHitResult block && block.getBlockPos().equals(target)) {
-                    blockHit = block;
-                }
+            queuePathObstruction(client, target);
+            resetBreaking(client);
+            if (occlusionTarget == null) {
+                registerFailure("Chưa nhìn thấy bề mặt block mục tiêu", !miningNewBlock);
             }
+            return;
         }
 
         if (blockHit == null) {
@@ -577,8 +564,15 @@ public final class AutoMineVNClient implements ClientModInitializer {
             int z = (int)(AREA.minZ() + row);
             int x = (int)(AREA.minX() + offset);
             BlockPos pos = new BlockPos(x, activeLayerY, z);
-            if (!completedCells.contains(pos) && !client.world.getBlockState(pos).isAir()) {
-                layerTargets.add(pos.toImmutable());
+            BlockState state = client.world.getBlockState(pos);
+            if (!completedCells.contains(pos) && !state.isAir()) {
+                // Vanilla-unbreakable blocks (for example bedrock/barrier)
+                // cannot be mined by a client mod; count them as non-actionable.
+                if (state.getHardness(client.world, pos) < 0.0F) {
+                    if (completedCells.add(pos)) SESSION.markCurrentMined();
+                } else {
+                    layerTargets.add(pos.toImmutable());
+                }
             } else if (completedCells.add(pos)) {
                 SESSION.markCurrentMined();
             }
@@ -661,15 +655,28 @@ public final class AutoMineVNClient implements ClientModInitializer {
         client.player.sendMessage(Text.literal("Auto MineVN: Đang quét lớp " + activeLayerY), true);
     }
 
-    private static Vec3d findVisibleDescentAimPoint(MinecraftClient client, BlockPos target) {
+    private static Vec3d findVisibleAimPoint(MinecraftClient client, BlockPos target) {
         Vec3d eye = client.player.getEyePos();
+        BlockState state = client.world.getBlockState(target);
+        var shape = state.getOutlineShape(client.world, target);
+        Box bounds = shape.getBoundingBox();
+        if (bounds.isEmpty()) bounds = state.getCollisionShape(client.world, target).getBoundingBox();
+        if (bounds.isEmpty()) return null;
+
+        double minX = target.getX() + bounds.minX + 0.001;
+        double minY = target.getY() + bounds.minY + 0.001;
+        double minZ = target.getZ() + bounds.minZ + 0.001;
+        double maxX = target.getX() + bounds.maxX - 0.001;
+        double maxY = target.getY() + bounds.maxY - 0.001;
+        double maxZ = target.getZ() + bounds.maxZ - 0.001;
+        double midX = (minX + maxX) * 0.5;
+        double midY = (minY + maxY) * 0.5;
+        double midZ = (minZ + maxZ) * 0.5;
         Vec3d[] points = {
-            new Vec3d(target.getX() + 0.5, target.getY() + 0.99, target.getZ() + 0.5),
-            new Vec3d(target.getX() + 0.01, target.getY() + 0.5, target.getZ() + 0.5),
-            new Vec3d(target.getX() + 0.99, target.getY() + 0.5, target.getZ() + 0.5),
-            new Vec3d(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.01),
-            new Vec3d(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.99),
-            new Vec3d(target.getX() + 0.5, target.getY() + 0.01, target.getZ() + 0.5)
+            new Vec3d(midX, midY, midZ),
+            new Vec3d(midX, maxY, midZ), new Vec3d(midX, minY, midZ),
+            new Vec3d(minX, midY, midZ), new Vec3d(maxX, midY, midZ),
+            new Vec3d(midX, midY, minZ), new Vec3d(midX, midY, maxZ)
         };
         for (Vec3d point : points) {
             BlockHitResult hit = client.world.raycast(new net.minecraft.world.RaycastContext(
@@ -900,11 +907,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
      */
     private static boolean ensureSuitableTool(MinecraftClient client, BlockState state) {
         var inventory = client.player.getInventory();
-        ItemStack held = inventory.getStack(inventory.getSelectedSlot());
-        if (isUsableTool(held, state)) return true;
+        int selected = inventory.getSelectedSlot();
+        ItemStack held = inventory.getStack(selected);
+        int bestSlot = isUsableTool(held, state) ? selected : -1;
+        float bestSpeed = bestSlot >= 0 ? held.getMiningSpeedMultiplier(state) : -1.0F;
 
-        int bestSlot = -1;
-        float bestSpeed = -1.0F;
+        // A correct tool is faster, but Minecraft still allows hand-mining
+        // many blocks (including grass and snow layers). Do not reject a
+        // target merely because no hotbar item is marked as a suitable tool.
         for (int slot = 0; slot < 9; slot++) {
             ItemStack candidate = inventory.getStack(slot);
             if (!isUsableTool(candidate, state)) continue;
@@ -915,9 +925,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
         }
         if (bestSlot < 0) return false;
-        inventory.setSelectedSlot(bestSlot);
-        client.player.sendMessage(Text.literal(
-            "Auto MineVN: Đã chuyển sang công cụ phù hợp ở ô " + (bestSlot + 1)), false);
+        if (bestSlot != selected) {
+            inventory.setSelectedSlot(bestSlot);
+            client.player.sendMessage(Text.literal(
+                "Auto MineVN: Đã chọn tốc độ đào tốt nhất ở ô " + (bestSlot + 1)), false);
+        }
         return true;
     }
 
@@ -926,9 +938,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static final int TOOL_DURABILITY_RESERVE = 10;
 
     private static boolean isUsableTool(ItemStack stack, BlockState state) {
-        return !stack.isEmpty() && stack.isSuitableFor(state)
-            && (!stack.isDamageable()
-                || stack.getMaxDamage() - stack.getDamage() > TOOL_DURABILITY_RESERVE);
+        return !stack.isDamageable()
+            || stack.getMaxDamage() - stack.getDamage() > TOOL_DURABILITY_RESERVE;
     }
 
     private static String formatPos(BlockPos pos) {
