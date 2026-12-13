@@ -129,6 +129,16 @@ public final class MiningMovementController {
 
         waypoint = follower.nextWaypoint();
         if (waypoint == null) {
+            // The final waypoint was entered, but the player may still be near
+            // an edge of the block. Center before reporting arrival.
+            double centerDx = plannedStandPosition.getX() + 0.5 - client.player.getX();
+            double centerDz = plannedStandPosition.getZ() + 0.5 - client.player.getZ();
+            if (centerDx * centerDx + centerDz * centerDz > CENTER_TOLERANCE_SQUARED) {
+                steer(client, plannedStandPosition, 25.0F);
+                client.options.sprintKey.setPressed(false);
+                client.options.jumpKey.setPressed(false);
+                return Result.MOVING;
+            }
             stop(client);
             clear();
             return Result.ARRIVED;
