@@ -49,6 +49,11 @@ public final class MiningApproachPlanner {
             return Optional.empty();
         }
 
+        double safeReach = Math.max(0.1, interactionReach - 0.30);
+        double reachSquared = safeReach * safeReach;
+        Vec3d targetCenter = Vec3d.ofCenter(target);
+        List<BlockPos> candidates = new ArrayList<>();
+
         // First try the tile directly above the target. This lets the player mine
         // downward from the top surface using ordinary vanilla reach.
         BlockPos aboveTarget = target.up();
@@ -62,10 +67,6 @@ public final class MiningApproachPlanner {
 
         // Fallback: approach from a nearby side tile, up to two blocks away.
         // Every candidate is checked for exact vanilla line of sight.
-        double safeReach = Math.max(0.1, interactionReach - 0.30);
-        double reachSquared = safeReach * safeReach;
-        Vec3d targetCenter = Vec3d.ofCenter(target);
-        List<BlockPos> candidates = new ArrayList<>();
 
         for (int dy : FEET_Y_OFFSETS) {
             for (int dx = -HORIZONTAL_SEARCH_RADIUS; dx <= HORIZONTAL_SEARCH_RADIUS; dx++) {
