@@ -493,8 +493,13 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (miningDescentBlock) {
             Vec3d aimPoint = findVisibleDescentAimPoint(client, target);
             if (aimPoint == null) {
+                // Try clearing a nearby in-area obstruction before giving up
+                // on a block in the descent patch.
+                queuePathObstruction(client, target);
                 resetBreaking(client);
-                registerFailure("Chưa nhìn thấy mặt block trong ô đào xuống 3×3", false);
+                if (occlusionTarget == null) {
+                    registerFailure("Chưa nhìn thấy mặt block trong ô đào xuống 3×3", false);
+                }
                 return;
             }
             aimAt(client, aimPoint);
