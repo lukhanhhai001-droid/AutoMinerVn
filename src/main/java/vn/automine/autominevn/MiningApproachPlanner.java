@@ -40,6 +40,7 @@ public final class MiningApproachPlanner {
             Entity raycastEntity) {
         if (world == null || area == null || !area.isComplete()
                 || currentFeet == null || target == null || currentEyePosition == null
+                || raycastEntity == null
                 || !Double.isFinite(interactionReach) || interactionReach <= 0
                 || !area.contains(target)) {
             return Optional.empty();
@@ -48,7 +49,7 @@ public final class MiningApproachPlanner {
         // Use the live eye-to-feet offset rather than assuming every player
         // pose has the default 1.62 eye height. This keeps simulated candidate
         // rays aligned with the actual player's dimensions and pose.
-        double eyeHeight = currentEyePosition.y - currentFeet.getY();
+        double eyeHeight = currentEyePosition.y - raycastEntity.getY();
         if (!Double.isFinite(eyeHeight) || eyeHeight < 1.0 || eyeHeight > 2.5) {
             return Optional.empty();
         }
