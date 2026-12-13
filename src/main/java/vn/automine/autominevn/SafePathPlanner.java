@@ -22,7 +22,7 @@ import java.util.function.BiPredicate;
  * not move the player or interact with a server.
  */
 public final class SafePathPlanner {
-    public static final int MAX_VISITED_NODES = 50_000;
+    public static final int MAX_VISITED_NODES = 100_000;
 
     // Fixed order makes routes deterministic between runs.
     // Each edge moves exactly one cardinal horizontal block. For each
@@ -93,8 +93,10 @@ public final class SafePathPlanner {
                 || goal.getZ() < minZ || goal.getZ() > maxZ) {
             return Optional.empty();
         }
-        int minY = Math.min(start.getY(), goal.getY()) - 2;
-        int maxY = Math.max(start.getY(), goal.getY()) + 2;
+        // Allow a useful vertical detour around ridges and shallow ravines, not
+        // just the exact height range between the player and the target.
+        int minY = Math.min(start.getY(), goal.getY()) - 16;
+        int maxY = Math.max(start.getY(), goal.getY()) + 16;
         BlockPos origin = start.toImmutable();
         BlockPos destination = goal.toImmutable();
         if (!isSafe.test(origin) || !isSafe.test(destination)) return Optional.empty();

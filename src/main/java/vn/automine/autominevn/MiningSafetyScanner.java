@@ -2,7 +2,6 @@ package vn.automine.autominevn;
 
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.FallingBlock;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
@@ -23,44 +22,26 @@ public final class MiningSafetyScanner {
     public static String inspectTarget(World world, BlockPos target) {
         if (world == null || target == null) return "Không thể kiểm tra block mục tiêu";
 
-        BlockState targetState = world.getBlockState(target);
-        if (!targetState.getFluidState().isEmpty()) {
-            return "Mục tiêu là chất lỏng, bỏ qua để tránh rủi ro";
-        }
-        if (world.getBlockEntity(target) != null) {
-            return "Mục tiêu có dữ liệu khối (rương/máy móc), bỏ qua để bảo vệ vật phẩm";
-        }
-        // Falling blocks directly above the target can drop into the mined space.
-        // Scan a short vertical column only; do not load chunks or inspect distant terrain.
-        for (int offset = 1; offset <= 4; offset++) {
-            BlockPos above = target.up(offset);
-            BlockState aboveState = world.getBlockState(above);
-            if (aboveState.getBlock() instanceof FallingBlock) {
-                return "Phát hiện block có thể rơi phía trên mục tiêu";
-            }
-            if (!aboveState.isAir() && aboveState.getFluidState().isEmpty()) break;
-        }
-
-        // Check the surrounding 3x3x3 shell, not only the six cardinal
-        // neighbors. A diagonal fluid pocket can still flow into the mined
-        // space after the supporting block is removed.
+        // Lava is the only environmental hazard that blocks a mining target.
+        // Water, falling blocks, and ordinary block entities are not treated
+        // as route hazards; normal Minecraft/server rules still apply.
         for (int dx = -1; dx <= 1; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
                 for (int dz = -1; dz <= 1; dz++) {
-                    if (dx == 0 && dy == 0 && dz == 0) continue;
                     BlockPos neighbor = target.add(dx, dy, dz);
                     BlockState state = world.getBlockState(neighbor);
-                    if (state.isOf(Blocks.LAVA)
-                            || state.getFluidState().isOf(net.minecraft.fluid.Fluids.LAVA)) {
+                    if (isLava(state)) {
                         return "Phát hiện dung nham gần block mục tiêu";
-                    }
-                    if (state.getFluidState().isOf(net.minecraft.fluid.Fluids.WATER)) {
-                        return "Phát hiện nước gần block mục tiêu";
                     }
                 }
             }
         }
         return null;
+    }
+
+    private static boolean isLava(BlockState state) {
+        return state.isOf(Blocks.LAVA)
+            || state.getFluidState().isOf(net.minecraft.fluid.Fluids.LAVA);
     }
 
     /**
@@ -79,8 +60,9 @@ public final class MiningSafetyScanner {
 
         if (!feetState.getCollisionShape(world, feet).isEmpty()) return false;
         if (!headState.getCollisionShape(world, head).isEmpty()) return false;
-        if (!feetState.getFluidState().isEmpty() || !headState.getFluidState().isEmpty()) return false;
-        if (support.getFluidState().isEmpty() == false) return false;
+        // Water is traversable; reject lava but keep the collision/support
+        // checks needed to avoid walking through solid blocks or into voids.
+        if (isLava(feetState) || isLava(headState) || isLava(support)) return false;
         return !support.getCollisionShape(world, supportPos).isEmpty();
     }
 
@@ -136,11 +118,16 @@ public final class MiningSafetyScanner {
 
     /** Safe cardinal step used while approaching a target from outside the cuboid. */
     public static boolean isSafeWalkingStep(World world, BlockPos from, BlockPos to) {
+        return isSafeWalkingStep(world, from, to, false);
+    }
+
+    private static boolean isSafeWalkingStep(World world, BlockPos from, BlockPos to,
+                                             boolean allowUnsafeStart) {
         if (from == null || to == null || Math.abs((long)from.getY() - to.getY()) > 1L) return false;
         long dx = Math.abs((long) from.getX() - to.getX());
         long dz = Math.abs((long) from.getZ() - to.getZ());
         return dx + dz == 1L
-            && isSafeWalkingPosition(world, from)
+            && (allowUnsafeStart || isSafeWalkingPosition(world, from))
             && isSafeWalkingPosition(world, to);
     }
 
@@ -154,7 +141,8 @@ public final class MiningSafetyScanner {
         if (world == null || start == null || goal == null) {
             return Optional.empty();
         }
-        int margin = 24;
+        // Wider corridor permits approaching from outside the selected cuboid.
+        int margin = 48;
         int minX = (int)Math.max(Integer.MIN_VALUE, (long)Math.min(start.getX(), goal.getX()) - margin);
         int maxX = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(start.getX(), goal.getX()) + margin);
         int minZ = (int)Math.max(Integer.MIN_VALUE, (long)Math.min(start.getZ(), goal.getZ()) - margin);
@@ -164,8 +152,11 @@ public final class MiningSafetyScanner {
         // an otherwise reachable target appear to have no route.
         return SafePathPlanner.findPathWithinBounds(
             start, goal, minX, maxX, minZ, maxZ,
-            feet -> isSafeWalkingPosition(world, feet),
-            (from, to) -> isSafeWalkingStep(world, from, to)
+            // The player's current feet cell may be airborne or temporarily
+            // unsupported. Allow it as the route origin; every next tile must
+            // still be a valid standing position.
+            feet -> feet.equals(start) || isSafeWalkingPosition(world, feet),
+            (from, to) -> isSafeWalkingStep(world, from, to, from.equals(start))
         );
     }
 
