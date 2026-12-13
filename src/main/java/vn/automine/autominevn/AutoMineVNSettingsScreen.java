@@ -24,24 +24,13 @@ public final class AutoMineVNSettingsScreen extends Screen {
             AutoMineVNConfig.routeReplanSeconds + " giây",
             () -> AutoMineVNConfig.changeRouteReplanSeconds(-5),
             () -> AutoMineVNConfig.changeRouteReplanSeconds(5));
-        addSettingRow(left, y + 42, rowWidth, "Khoảng cách đứng để đào",
-            AutoMineVNConfig.miningDistance + " block",
-            () -> AutoMineVNConfig.changeMiningDistance(-1),
-            () -> AutoMineVNConfig.changeMiningDistance(1));
-        addSettingRow(left, y + 84, rowWidth, "Tầm đào tối đa",
+        addSettingRow(left, y + 42, rowWidth, "Tầm đào tối đa",
             AutoMineVNConfig.maxMiningReach + " block",
             () -> AutoMineVNConfig.changeMiningReach(-1),
             () -> AutoMineVNConfig.changeMiningReach(1));
 
-        this.addDrawableChild(ButtonWidget.builder(
-            Text.literal("Kiểu xuống tầng: " + AutoMineVNConfig.descentModeLabel()),
-            b -> {
-                AutoMineVNConfig.toggleDescentMode();
-                this.clearAndInit();
-            }).dimensions(left, y + 126, rowWidth, 22).build());
-
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Quay lại"), b -> this.close())
-            .dimensions(left, y + 158, rowWidth, 20).build());
+            .dimensions(left, y + 84, rowWidth, 20).build());
     }
 
     private void addSettingRow(int left, int y, int rowWidth, String label, String value,
