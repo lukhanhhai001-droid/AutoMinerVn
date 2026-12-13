@@ -165,7 +165,7 @@ public final class MiningSafetyScanner {
         return SafePathPlanner.findPathWithinBounds(
             start, goal, minX, maxX, minZ, maxZ,
             feet -> isSafeWalkingPosition(world, feet),
-            MiningSafetyScanner::isSafeWalkingStep
+            (from, to) -> isSafeWalkingStep(world, from, to)
         );
     }
 
