@@ -136,6 +136,24 @@ class MiningSessionTest {
     }
 
     @Test
+    void newlyAppearedBlockCanReopenPreviouslyCountedEmptyCell() {
+        AreaSelection area = new AreaSelection();
+        area.setFirst(new BlockPos(0, 0, 0));
+        area.setSecond(new BlockPos(1, 0, 0));
+        MiningSession session = new MiningSession();
+        session.start(area);
+
+        session.markCurrentMined();
+        session.markCurrentMined();
+        assertEquals(2, session.completed());
+
+        session.reopenOneCompletedCell();
+
+        assertEquals(1, session.completed());
+        assertEquals(MiningSession.State.RUNNING, session.state());
+    }
+
+    @Test
     void failureNeverAdvancesTheCurrentTarget() {
         AreaSelection area = new AreaSelection();
         area.setFirst(new BlockPos(4, 2, 7));
