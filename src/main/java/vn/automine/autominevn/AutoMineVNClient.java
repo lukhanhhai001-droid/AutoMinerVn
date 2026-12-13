@@ -85,6 +85,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static boolean layerScanComplete;
     private static boolean descendingLayer;
     private static BlockPos descentCenter;
+    // Wait for the player to settle after clearing a layer before scanning below.
+    private static boolean layerTransitionPending;
+    private static int pendingLayerY;
+    private static int layerTransitionTicks;
+
 
     @Override
     public void onInitializeClient() {
@@ -288,7 +293,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         // A new block above the current layer immediately pre-empts lower work.
         // A block on the current layer causes a fresh scan of that whole layer.
-        if (pos.getY() < activeLayerY) return;
+        if (pos.getY() < activeLayerY) {
+            if (!layerTransitionPending || pos.getY() < pendingLayerY) return;
+            activeLayerY = pendingLayerY;
+        }
+        layerTransitionPending = false;
+        layerTransitionTicks = 0;
         if (completedCells.remove(pos.toImmutable())) {
             SESSION.reopenOneCompletedCell();
         }
@@ -381,6 +391,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         boolean miningDescentBlock = false;
 
         if (!miningNewBlock) {
+            if (layerTransitionPending && !tickLayerTransition(client)) return;
             target = SESSION.currentTarget();
             if (target == null) {
                 if (!layerScanComplete) {
@@ -391,8 +402,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     target = chooseNearestTarget(client);
                     SESSION.setCurrentTarget(target);
                 } else if (activeLayerY > AREA.minY()) {
-                    // Finish every block in this layer before scanning the next one.
-                    advanceToLowerLayer(client);
+                    // Finish this entire layer, then wait for a stable landing before scanning below.
+                    beginLayerTransition(client);
                     return;
                 } else {
                     SESSION.finishIfComplete();
@@ -649,15 +660,46 @@ public final class AutoMineVNClient implements ClientModInitializer {
         descentTargets.remove(pos);
     }
 
-    private static void advanceToLowerLayer(MinecraftClient client) {
-        layerTargets.clear();
-        activeLayerY--;
-        layerScanIndex = 0L;
-        layerScanComplete = false;
+    /** Begin a natural, controlled drop before starting the next layer scan. */
+    private static void beginLayerTransition(MinecraftClient client) {
+        if (layerTransitionPending) return;
+        layerTransitionPending = true;
+        pendingLayerY = activeLayerY - 1;
+        layerTransitionTicks = 0;
         SESSION.setCurrentTarget(null);
         resetBreaking(client);
+        MOVEMENT.stop(client);
         MOVEMENT.clear();
-        client.player.sendMessage(Text.literal("Auto MineVN: Đang quét lớp " + activeLayerY), true);
+        if (client.player != null) {
+            client.player.sendMessage(Text.literal(
+                "Auto MineVN: Đã xong lớp " + activeLayerY + ", đang chuyển xuống lớp " + pendingLayerY), true);
+        }
+    }
+
+    /**
+     * Let vanilla gravity carry the player down; do not start scanning/moving
+     * toward the next layer while the player is still falling. A bounded timeout
+     * avoids waiting forever over a gap or unusual server movement correction.
+     */
+    private static boolean tickLayerTransition(MinecraftClient client) {
+        if (!layerTransitionPending || client.player == null) return true;
+        layerTransitionTicks++;
+        MOVEMENT.stop(client);
+        boolean reachedNextHeight = client.player.getY() <= pendingLayerY + 1.05;
+        if (!client.player.isOnGround() && !reachedNextHeight && layerTransitionTicks < 60) {
+            return false;
+        }
+
+        activeLayerY = pendingLayerY;
+        layerTargets.clear();
+        layerScanIndex = 0L;
+        layerScanComplete = false;
+        layerTransitionPending = false;
+        layerTransitionTicks = 0;
+        SESSION.setCurrentTarget(null);
+        MOVEMENT.clear();
+        client.player.sendMessage(Text.literal("Auto MineVN: Bắt đầu quét lớp " + activeLayerY), true);
+        return true;
     }
 
     private static Vec3d findVisibleAimPoint(MinecraftClient client, BlockPos target) {
@@ -732,6 +774,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
         targetNoProgressTicks = 0;
         descendingLayer = false;
         descentCenter = null;
+        layerTransitionPending = false;
+        pendingLayerY = activeLayerY - 1;
+        layerTransitionTicks = 0;
         SESSION.setCurrentTarget(null);
     }
 
