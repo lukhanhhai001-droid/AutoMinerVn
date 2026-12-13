@@ -313,15 +313,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        if (MiningSafetyScanner.hasMissingGround(
-                client.world, client.player.getBlockPos(), client.player.isOnGround())) {
-            resetBreaking(client);
-            if (!tickFloorPlacement(client)) {
-                registerFailure("Chưa thể đặt nền an toàn; sẽ tự thử lại",
-                    !miningObstruction && !miningNewBlock);
-            }
-            return;
-        }
+        // Do not place temporary support blocks when the mined floor opens.
+        // Let vanilla gravity carry the player through the cleared layer; the
+        // next target is then handled by the normal approach / under-feet logic.
 
         if (!ensureSuitableTool(client, state)) {
             resetBreaking(client);
