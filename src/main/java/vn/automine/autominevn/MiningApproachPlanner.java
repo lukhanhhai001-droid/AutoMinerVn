@@ -13,14 +13,14 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Finds a safe standing tile within vanilla interaction reach of the target,
- * preferring positions farther away when they are closer to the player. Planning only.
+ * Finds a safe standing tile directly beside the target block.
+ * The player walks to that adjacent tile before mining with vanilla reach.
  */
 public final class MiningApproachPlanner {
-    private static final int HORIZONTAL_SEARCH_RADIUS = 4;
+    private static final int HORIZONTAL_SEARCH_RADIUS = 1;
     private static final int MIN_HORIZONTAL_MANHATTAN = 1;
-    private static final int MAX_HORIZONTAL_MANHATTAN = 6;
-    private static final int[] FEET_Y_OFFSETS = {-1, 0, 1};
+    private static final int MAX_HORIZONTAL_MANHATTAN = 1;
+    private static final int[] FEET_Y_OFFSETS = {0};
 
     private MiningApproachPlanner() {}
 
@@ -46,9 +46,8 @@ public final class MiningApproachPlanner {
             return Optional.empty();
         }
 
-        // Keep a small margin for server position correction and eye-height
-        // differences. A candidate is valid only if the target is actually
-        // visible from that exact standing position.
+        // Only accept a same-height tile exactly one horizontal block away.
+        // Verify the real vanilla ray from that tile can hit the selected block.
         double safeReach = Math.max(0.1, interactionReach - 0.30);
         double reachSquared = safeReach * safeReach;
         Vec3d targetCenter = Vec3d.ofCenter(target);
@@ -58,8 +57,7 @@ public final class MiningApproachPlanner {
             for (int dx = -HORIZONTAL_SEARCH_RADIUS; dx <= HORIZONTAL_SEARCH_RADIUS; dx++) {
                 for (int dz = -HORIZONTAL_SEARCH_RADIUS; dz <= HORIZONTAL_SEARCH_RADIUS; dz++) {
                     int horizontalDistance = Math.abs(dx) + Math.abs(dz);
-                    if (horizontalDistance < MIN_HORIZONTAL_MANHATTAN
-                            || horizontalDistance > MAX_HORIZONTAL_MANHATTAN) continue;
+                    if (horizontalDistance != 1) continue;
 
                     BlockPos feet = target.add(dx, dy, dz);
                     if (!MiningSafetyScanner.isSafeWalkingPosition(world, feet)) continue;
@@ -72,14 +70,11 @@ public final class MiningApproachPlanner {
             }
         }
 
-        // Try positions nearest to the player first. The reach and exact-ray checks
-        // above guarantee that a farther standing tile is still a legal vanilla hit.
-        // This avoids walking all the way beside a target when it is already
-        // mineable from the player's current vicinity.
+        // Every candidate is directly beside the target; choose the reachable
+        // adjacent tile requiring the shortest safe walking route.
         candidates.sort(Comparator
             .comparingInt((BlockPos feet) -> manhattan(currentFeet, feet))
-            .thenComparingInt(feet -> Math.abs(feet.getY() - currentFeet.getY()))
-            .thenComparingInt(feet -> manhattan(feet, target)));
+            .thenComparingInt(feet -> Math.abs(feet.getY() - currentFeet.getY())));
 
         for (BlockPos feet : candidates) {
             Optional<List<BlockPos>> route =
@@ -91,8 +86,6 @@ public final class MiningApproachPlanner {
 
     private static boolean hasExactLineOfSight(
             World world, Entity entity, Vec3d eye, BlockPos target, double reach) {
-        // Test the center of each face. This avoids rejecting a valid side
-        // approach merely because the center ray grazes a neighboring block.
         Vec3d[] points = {
             new Vec3d(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.01),
             new Vec3d(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.99),
