@@ -27,8 +27,8 @@ public final class MiningMovementController {
     private static final int MOVEMENT_TIMEOUT_TICKS = 120;
     private static final double PROGRESS_EPSILON_SQUARED = 0.0025;
     // Smaller yaw steps and a wider steering window avoid repeated stop-turn-go movement.
-    private static final float TURN_RATE_DEGREES = 6.0F;
-    private static final float MOVE_ALIGNMENT_DEGREES = 35.0F;
+    private static final float TURN_RATE_DEGREES = 12.0F;
+    private static final float MOVE_ALIGNMENT_DEGREES = 45.0F;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
         if (client == null || client.player == null || client.world == null
