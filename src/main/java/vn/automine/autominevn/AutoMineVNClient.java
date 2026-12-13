@@ -318,14 +318,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        // First honor the player's current view: if the vanilla ray already
-        // hits the exact target, begin mining immediately without unnecessary
-        // camera movement.
+        // Do not mine from the player's current position, even if the target
+        // is already within reach. First walk to a validated standing tile
+        // directly beside the target; mining starts only after arrival.
         double reach = client.player.getBlockInteractionRange();
-        HitResult currentHit = client.player.raycast(reach, 1.0F, false);
-        BlockHitResult blockHit = currentHit instanceof BlockHitResult currentBlockHit
-                && currentBlockHit.getBlockPos().equals(target)
-            ? currentBlockHit : null;
+        BlockHitResult blockHit = null;
 
         // Descend naturally through the selected layers: when the next target
         // is the selected block directly under the player's feet, look straight
@@ -374,10 +371,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        // While following a route, do not rotate back toward the target every
-        // tick. That old behavior fought the movement controller's waypoint
-        // steering and caused the player to turn in place or oscillate.
-        if (blockHit == null && MOVEMENT.isApproaching(target)) {
+        // Mandatory approach phase: reach the adjacent standing tile and
+        // let the movement controller confirm arrival before aiming or mining.
+        // This prevents mining at long range while the player is still walking.
+        if (!MOVEMENT.hasCompletedApproach(target)) {
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
             if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
                     || movement == MiningMovementController.Result.BLOCKED) {
@@ -385,12 +382,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 if (movement == MiningMovementController.Result.NO_SAFE_ROUTE) {
                     queueUnderFeetMiningTarget(client, target);
                 }
-                registerFailure("Đường tới block bị chặn; đang tính lại hướng tiếp cận",
+                registerFailure("Không tới được vị trí sát block; đang thử lại",
                     !miningObstruction);
                 if (movement == MiningMovementController.Result.BLOCKED) {
                     failureCooldownTicks = 5;
                 }
             }
+            // ARRIVED also returns here; the next tick begins target aiming
+            // from the confirmed adjacent position.
             return;
         }
 
