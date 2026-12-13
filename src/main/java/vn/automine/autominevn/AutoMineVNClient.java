@@ -665,31 +665,47 @@ public final class AutoMineVNClient implements ClientModInitializer {
         BlockState state = client.world.getBlockState(target);
         var shape = state.getOutlineShape(client.world, target);
         Box bounds = shape.getBoundingBox();
-        if ((bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY || bounds.maxZ <= bounds.minZ)) bounds = state.getCollisionShape(client.world, target).getBoundingBox();
-        if ((bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY || bounds.maxZ <= bounds.minZ)) return null;
-
-        double minX = target.getX() + bounds.minX + 0.001;
-        double minY = target.getY() + bounds.minY + 0.001;
-        double minZ = target.getZ() + bounds.minZ + 0.001;
-        double maxX = target.getX() + bounds.maxX - 0.001;
-        double maxY = target.getY() + bounds.maxY - 0.001;
-        double maxZ = target.getZ() + bounds.maxZ - 0.001;
-        double midX = (minX + maxX) * 0.5;
-        double midY = (minY + maxY) * 0.5;
-        double midZ = (minZ + maxZ) * 0.5;
-        Vec3d[] points = {
-            new Vec3d(midX, midY, midZ),
-            new Vec3d(midX, maxY, midZ), new Vec3d(midX, minY, midZ),
-            new Vec3d(minX, midY, midZ), new Vec3d(maxX, midY, midZ),
-            new Vec3d(midX, midY, minZ), new Vec3d(midX, midY, maxZ)
-        };
-        for (Vec3d point : points) {
-            BlockHitResult hit = client.world.raycast(new net.minecraft.world.RaycastContext(
-                eye, point, net.minecraft.world.RaycastContext.ShapeType.OUTLINE,
-                net.minecraft.world.RaycastContext.FluidHandling.NONE, client.player));
-            if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(target)) return point;
+        if (bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY || bounds.maxZ <= bounds.minZ) {
+            bounds = state.getCollisionShape(client.world, target).getBoundingBox();
         }
-        return null;
+        if (bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY || bounds.maxZ <= bounds.minZ) {
+            return null;
+        }
+
+        // Sample the complete visible volume rather than relying on only seven
+        // center/face points. This is more reliable for slabs, stairs, fences,
+        // thin blocks and targets viewed from above or below.
+        double minX = target.getX() + bounds.minX + 0.002;
+        double minY = target.getY() + bounds.minY + 0.002;
+        double minZ = target.getZ() + bounds.minZ + 0.002;
+        double maxX = target.getX() + bounds.maxX - 0.002;
+        double maxY = target.getY() + bounds.maxY - 0.002;
+        double maxZ = target.getZ() + bounds.maxZ - 0.002;
+        double[] samples = {0.18, 0.50, 0.82};
+
+        Vec3d bestPoint = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (double fx : samples) {
+            for (double fy : samples) {
+                for (double fz : samples) {
+                    Vec3d point = new Vec3d(
+                        minX + (maxX - minX) * fx,
+                        minY + (maxY - minY) * fy,
+                        minZ + (maxZ - minZ) * fz
+                    );
+                    double distance = eye.squaredDistanceTo(point);
+                    if (distance >= bestDistance) continue;
+                    BlockHitResult hit = client.world.raycast(new net.minecraft.world.RaycastContext(
+                        eye, point, net.minecraft.world.RaycastContext.ShapeType.OUTLINE,
+                        net.minecraft.world.RaycastContext.FluidHandling.NONE, client.player));
+                    if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(target)) {
+                        bestPoint = point;
+                        bestDistance = distance;
+                    }
+                }
+            }
+        }
+        return bestPoint;
     }
 
     private static void aimAt(MinecraftClient client, Vec3d point) {
