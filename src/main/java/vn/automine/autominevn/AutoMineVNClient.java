@@ -442,28 +442,15 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
         if (!blockHit.getBlockPos().equals(target)) {
-            BlockPos blocker = blockHit.getBlockPos().toImmutable();
-            BlockState blockerState = client.world.getBlockState(blocker);
-            // Mine any real block that the vanilla ray hits before the active target,
-            // including lower blocks beside/near the target. Restrict this to
-            // the selected cuboid so the bot never tunnels outside the user's region.
-            if (AREA.contains(blocker)
-                    && !blockerState.isAir()
-                    && !blocker.equals(target)) {
-                // Any in-area block actually hit by the vanilla ray becomes
-                // the immediate target, including blocks placed after start.
-                occlusionTarget = blocker;
-                resetBreaking(client);
-                return;
-            }
+            // Strict target-only mode: never switch the mining target to the
+            // block hit in front of it. Reposition to another safe side of the
+            // selected target and only break it after the vanilla ray hits it.
             resetBreaking(client);
-            // An out-of-area block must never be mined, but it may hide the
-            // target from this position. Reposition using the safe route.
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
             if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
                     || movement == MiningMovementController.Result.BLOCKED) {
                 MOVEMENT.stop(client);
-                registerFailure("Đường nhìn bị cản ngoài vùng; đang tìm vị trí tiếp cận an toàn",
+                registerFailure("Chưa tìm được đường đi tới đúng block mục tiêu; sẽ thử lại",
                     !miningObstruction && !miningNewBlock);
             }
             return;
