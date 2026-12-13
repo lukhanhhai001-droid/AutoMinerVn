@@ -28,8 +28,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Area selection, session controls, guarded single-block mining and conservative
- * same-height waypoint movement. Uses ordinary game inputs and never extends
+ * Area selection, session controls, guarded single-block mining and validated
+ * waypoint movement between layers. Uses ordinary game inputs and never extends
  * reach or bypasses server protections.
  */
 public final class AutoMineVNClient implements ClientModInitializer {
@@ -472,8 +472,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        // Prefer standing directly on top of the target and mining downward.
-        // If that is not possible, use a safe approach within two horizontal blocks.
+        // Walk to the target's layer or mine the selected support block underfoot,
+        // depending on the configured descent mode. Otherwise use a safe side approach.
         double reach = AutoMineVNConfig.effectiveReach(client.player.getBlockInteractionRange());
         boolean atApproach = miningDescentBlock || MiningApproachPlanner.isApproachPosition(
             client.world, client.player, feetBlock, target, client.player.getEyePos(), reach);
