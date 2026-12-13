@@ -14,7 +14,7 @@ import java.util.Optional;
  * teleports, changes velocity, or intentionally leaves the planned route.
  */
 public final class MiningMovementController {
-    public enum Result { MOVING, ARRIVED, NO_SAFE_ROUTE, BLOCKED }
+    public enum Result { MOVING, ARRIVED, NO_SAFE_ROUTE, BLOCKED, STUCK }
 
     private final RouteFollower follower = new RouteFollower();
     private BlockPos plannedTarget;
@@ -24,7 +24,7 @@ public final class MiningMovementController {
     private double lastProgressZ;
     private boolean jumpStartedForWaypoint;
 
-    private static final int MOVEMENT_TIMEOUT_TICKS = 120;
+    // Rebuild the route after 15 seconds without measurable movement (20 TPS).\n    private static final int MOVEMENT_TIMEOUT_TICKS = 300;
     private static final double PROGRESS_EPSILON_SQUARED = 0.0025;
     // Smaller yaw steps and a wider steering window avoid repeated stop-turn-go movement.
     private static final float TURN_RATE_DEGREES = 12.0F;
