@@ -372,6 +372,52 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 && currentBlockHit.getBlockPos().equals(target)
             ? currentBlockHit : null;
 
+        // Descend naturally through the selected layers: when the next target
+        // is the support block directly under the player's feet, look straight
+        // down and mine it with the normal vanilla raycast. Only do this when
+        // another selected layer exists below and that lower block is solid,
+        // so the player lands safely inside the selected cuboid.
+        boolean targetUnderFeet = target.equals(feetBlock.down());
+        if (targetUnderFeet && target.getY() > AREA.minY()) {
+            BlockPos landingBlock = target.down();
+            BlockState landingState = client.world.getBlockState(landingBlock);
+            if (!landingState.getFluidState().isEmpty()
+                    || landingState.getCollisionShape(client.world, landingBlock).isEmpty()) {
+                resetBreaking(client);
+                MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+                if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
+                        || movement == MiningMovementController.Result.BLOCKED) {
+                    MOVEMENT.stop(client);
+                    registerFailure("Không có nền an toàn để xuống lớp dưới",
+                        !miningObstruction && !miningNewBlock);
+                }
+                return;
+            }
+            MOVEMENT.stop(client);
+            MOVEMENT.clear();
+            client.player.setPitch(90.0F);
+            HitResult floorHit = client.player.raycast(reach, 1.0F, false);
+            blockHit = floorHit instanceof BlockHitResult floorBlockHit
+                    && floorBlockHit.getBlockPos().equals(target)
+                ? floorBlockHit : null;
+            if (blockHit == null) {
+                resetBreaking(client);
+                return;
+            }
+        } else if (targetUnderFeet) {
+            // At the bottom boundary there is no selected layer to land on.
+            // Step aside and mine the boundary block from its side instead.
+            resetBreaking(client);
+            MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+            if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
+                    || movement == MiningMovementController.Result.BLOCKED) {
+                MOVEMENT.stop(client);
+                registerFailure("Đang tìm vị trí bên cạnh để đào block dưới chân",
+                    !miningObstruction && !miningNewBlock);
+            }
+            return;
+        }
+
         // While following a route, do not rotate back toward the target every
         // tick. That old behavior fought the movement controller's waypoint
         // steering and caused the player to turn in place or oscillate.
