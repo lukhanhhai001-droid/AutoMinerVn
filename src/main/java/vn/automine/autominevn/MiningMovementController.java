@@ -145,7 +145,7 @@ public final class MiningMovementController {
         } else if (++ticksWithoutWaypointProgress >= MOVEMENT_TIMEOUT_TICKS) {
             stop(client);
             clear();
-            return Result.BLOCKED;
+            return Result.STUCK;
         }
 
         steer(client, waypoint, MOVE_ALIGNMENT_DEGREES);
