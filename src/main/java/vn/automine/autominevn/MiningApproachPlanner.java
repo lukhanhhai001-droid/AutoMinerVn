@@ -65,7 +65,7 @@ public final class MiningApproachPlanner {
 
                     Vec3d eye = eyePositionAt(feet);
                     if (eye.squaredDistanceTo(targetCenter) > reachSquared) continue;
-                    if (!hasExactLineOfSight(world, raycastEntity, eye, target)) continue;
+                    if (!hasExactLineOfSight(world, raycastEntity, eye, target, safeReach)) continue;
                     candidates.add(feet);
                 }
             }
@@ -87,7 +87,7 @@ public final class MiningApproachPlanner {
     }
 
     private static boolean hasExactLineOfSight(
-            World world, Entity entity, Vec3d eye, BlockPos target) {
+            World world, Entity entity, Vec3d eye, BlockPos target, double reach) {
         // Test the center of each face. This avoids rejecting a valid side
         // approach merely because the center ray grazes a neighboring block.
         Vec3d[] points = {
@@ -99,14 +99,12 @@ public final class MiningApproachPlanner {
             new Vec3d(target.getX() + 0.5, target.getY() + 0.01, target.getZ() + 0.5)
         };
         for (Vec3d point : points) {
-            if (eye.squaredDistanceTo(point)
-                    > entity.getBlockInteractionRange() * entity.getBlockInteractionRange()) {
-                continue;
-            }
+            if (eye.squaredDistanceTo(point) > reach * reach) continue;
             BlockHitResult hit = world.raycast(new RaycastContext(
                 eye, point, RaycastContext.ShapeType.OUTLINE,
                 RaycastContext.FluidHandling.NONE, entity));
-            if (hit.getBlockPos().equals(target)) return true;
+            if (hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK
+                    && hit.getBlockPos().equals(target)) return true;
         }
         return false;
     }
