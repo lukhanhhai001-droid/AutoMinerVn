@@ -496,11 +496,27 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // Walk to the target's layer or mine the selected support block underfoot,
         // depending on the configured descent mode. Otherwise use a safe side approach.
         double reach = AutoMineVNConfig.effectiveReach(client.player.getBlockInteractionRange());
+        // For ordinary serpentine targets, use the immediately previous route
+        // cell as the only allowed standing tile. Keep the existing free approach
+        // planner for the first cell, priority blocks, obstructions and layer drops.
+        BlockPos requiredRouteStand = null;
+        if (!miningObstruction && !miningNewBlock && !miningDescentBlock
+                && target.equals(sessionTarget) && SESSION.completed() > 0) {
+            BlockPos previousRouteCell =
+                SerpentinePlanner.positionAt(AREA, SESSION.completed() - 1);
+            if (previousRouteCell != null && previousRouteCell.getY() == target.getY()) {
+                requiredRouteStand = previousRouteCell;
+            }
+        }
         boolean atApproach = miningObstruction || miningDescentBlock
-            || MiningApproachPlanner.isApproachPosition(
-                client.world, client.player, feetBlock, target, client.player.getEyePos(), reach);
+            || (requiredRouteStand == null
+                ? MiningApproachPlanner.isApproachPosition(client.world, client.player,
+                    feetBlock, target, client.player.getEyePos(), reach)
+                : MiningApproachPlanner.isExactApproachPosition(client.world, client.player,
+                    feetBlock, target, requiredRouteStand, client.player.getEyePos(), reach));
         if (!atApproach) {
-            MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+            MiningMovementController.Result movement =
+                MOVEMENT.tick(client, AREA, target, requiredRouteStand);
             if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
                     || movement == MiningMovementController.Result.BLOCKED
                     || movement == MiningMovementController.Result.STUCK) {
