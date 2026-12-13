@@ -377,7 +377,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 beginPickupWait(target, false);
                 return;
             }
-            beginPickupWait(target, true);
+            // Advance immediately; drop collection is queued separately.
+            SESSION.markCurrentMined();
+            beginPickupWait(target, false);
             return;
         }
 
@@ -531,7 +533,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     beginPickupWait(target, false);
                     return;
                 }
-                beginPickupWait(target, true);
+                // Move to the next block immediately; collect this
+                // block's drops later without interrupting mining.
+                SESSION.markCurrentMined();
+                beginPickupWait(target, false);
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
                 resetBreaking(client);
                 registerFailure("Chưa nhận xác nhận block từ máy chủ",
