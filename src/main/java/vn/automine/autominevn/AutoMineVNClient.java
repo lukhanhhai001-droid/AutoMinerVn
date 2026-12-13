@@ -421,14 +421,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     target = chooseNearestTarget(client);
                     SESSION.setCurrentTarget(target);
                 } else if (activeLayerY > AREA.minY()) {
-                    // Clear a 3×3 shaft after finishing this layer, then drop one layer.
-                    if (prepareDescentTargets(client) && !descentTargets.isEmpty()) {
-                        target = descentTargets.get(0);
-                        SESSION.setCurrentTarget(target);
-                    } else {
-                        beginLayerTransition(client);
-                        return;
-                    }
+                    // First settle onto the next layer; the transition handler then creates the 3×3 shaft.
+                    beginLayerTransition(client);
+                    return;
                 } else {
                     SESSION.finishIfComplete();
                     return;
@@ -473,8 +468,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
             } else if (miningNewBlock) {
                 finishNewBlockTarget(target);
             } else {
+                if (miningDescentBlock) removeDescentTarget(target);
                 completeCell(target);
                 SESSION.markCurrentMined();
+                SESSION.setCurrentTarget(null);
             }
             beginPickupWait(target, false);
             return;
@@ -582,8 +579,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 if (miningNewBlock) {
                     finishNewBlockTarget(target);
                 } else {
+                    if (miningDescentBlock) removeDescentTarget(target);
                     completeCell(target);
                     SESSION.markCurrentMined();
+                    SESSION.setCurrentTarget(null);
                 }
                 beginPickupWait(target, false);
             } else if (waitForServerTicks >= 100) {
@@ -698,11 +697,25 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (!layerTransitionPending || client.player == null) return true;
         layerTransitionTicks++;
         MOVEMENT.stop(client);
-        boolean reachedNextHeight = client.player.getY() <= pendingLayerY + 1.05;
-        if (!client.player.isOnGround() && !reachedNextHeight && layerTransitionTicks < 60) {
+
+        // First transition: settle on the next layer, then cut a 3×3 shaft.
+        // Second transition: the shaft is already open, so wait until the player drops through it.
+        double desiredFeetY = descendingLayer ? pendingLayerY : pendingLayerY + 1.0;
+        boolean reachedNextHeight = client.player.getY() <= desiredFeetY + 0.05;
+        if (!reachedNextHeight && layerTransitionTicks < 80) return false;
+
+        if (!descendingLayer && client.player.isOnGround()
+                && prepareDescentTargets(client) && !descentTargets.isEmpty()) {
+            layerTransitionPending = false;
+            layerTransitionTicks = 0;
+            SESSION.setCurrentTarget(null);
+            MOVEMENT.clear();
+            client.player.sendMessage(Text.literal(
+                "Auto MineVN: Đang đào giếng 3×3 xuống lớp " + pendingLayerY), true);
             return false;
         }
 
+        // No shaft needed (edge/air) or the 3×3 shaft has been cleared and the player has dropped.
         activeLayerY = pendingLayerY;
         layerTargets.clear();
         descentTargets.clear();
