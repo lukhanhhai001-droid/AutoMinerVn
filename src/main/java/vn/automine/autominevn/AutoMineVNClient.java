@@ -412,8 +412,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        BlockPos feetBlock = BlockPos.ofFloored(client.player.getX(),
-            client.player.getY() - 0.05, client.player.getZ());
+        // Use the player's actual feet cell, not the support block below it.
+        // This distinction is essential when mining the block directly underfoot.
+        BlockPos feetBlock = client.player.getBlockPos();
         BlockPos headBlock = feetBlock.up();
         if (target.equals(feetBlock) || target.equals(headBlock)) {
             resetBreaking(client);
