@@ -179,7 +179,7 @@ public final class MiningMovementController {
 
     /**
      * Finds a safe adjacent standing tile when the active target is the
-     * support block directly beneath the player. This fallback deliberately
+     * selected block directly beneath the player. This fallback deliberately
      * does not require a raycast aim point: it only moves the player off the
      * target, then the normal mining path verifies the exact block hit.
      */
