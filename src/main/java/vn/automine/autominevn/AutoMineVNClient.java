@@ -398,6 +398,16 @@ public final class AutoMineVNClient implements ClientModInitializer {
         boolean miningNewBlock = !miningObstruction && newBlockTarget != null;
         BlockPos target = miningObstruction ? occlusionTarget
             : (miningNewBlock ? newBlockTarget : sessionTarget);
+        BlockPos feetBlock = client.player.getBlockPos();
+        // Mine only the selected support block directly below a grounded player.
+        // If the floor is outside the selected area, the planner walks down instead.
+        boolean miningDescentBlock = !miningObstruction && !miningNewBlock
+            && AutoMineVNConfig.descentMode == 1
+            && client.player.isOnGround()
+            && sessionTarget.getY() < feetBlock.getY()
+            && AREA.contains(feetBlock.down())
+            && !client.world.getBlockState(feetBlock.down()).isAir();
+        if (miningDescentBlock) target = feetBlock.down();
         BlockState state = client.world.getBlockState(target);
         if (state.isAir()) {
             resetBreaking(client);
@@ -427,7 +437,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 return;
             }
             registerFailure("Tạm thời bỏ qua mục tiêu nguy hiểm: " + hazard,
-                !miningObstruction && !miningNewBlock);
+                !miningObstruction && !miningNewBlock && !miningDescentBlock);
             return;
         }
 
@@ -435,21 +445,20 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 client.world, client.player.getBlockPos(), client.player.isOnGround())) {
             // Never place support blocks automatically. Wait for a safe, grounded position.
             resetBreaking(client);
-            registerFailure("Vị trí đứng chưa an toàn; không tự đặt block", 
-                !miningObstruction && !miningNewBlock);
+            registerFailure("Vị trí đứng chưa an toàn; không tự đặt block",
+                !miningObstruction && !miningNewBlock && !miningDescentBlock);
             return;
         }
 
         if (!ensureSuitableTool(client, state)) {
             resetBreaking(client);
             registerFailure("Chưa có công cụ phù hợp còn đủ độ bền; sẽ tự thử lại",
-                !miningObstruction && !miningNewBlock);
+                !miningObstruction && !miningNewBlock && !miningDescentBlock);
             return;
         }
 
         // Use the player's actual feet cell, not the support block below it.
         // This distinction is essential when mining the block directly underfoot.
-        BlockPos feetBlock = client.player.getBlockPos();
         BlockPos headBlock = feetBlock.up();
         if (target.equals(feetBlock) || target.equals(headBlock)) {
             resetBreaking(client);
@@ -466,7 +475,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // Prefer standing directly on top of the target and mining downward.
         // If that is not possible, use a safe approach within two horizontal blocks.
         double reach = AutoMineVNConfig.effectiveReach(client.player.getBlockInteractionRange());
-        boolean atApproach = MiningApproachPlanner.isApproachPosition(
+        boolean atApproach = miningDescentBlock || MiningApproachPlanner.isApproachPosition(
             client.world, client.player, feetBlock, target, client.player.getEyePos(), reach);
         if (!atApproach) {
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
@@ -475,9 +484,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     || movement == MiningMovementController.Result.STUCK) {
                 MOVEMENT.stop(client);
                 registerFailure(movement == MiningMovementController.Result.STUCK
-                        ? "Đứng yên 15 giây; đang vẽ lại lộ trình"
+                        ? "Đứng yên " + AutoMineVNConfig.routeReplanSeconds
+                            + " giây; đang vẽ lại lộ trình"
                         : "Không tìm được đường đến ô sát block mục tiêu",
-                    !miningObstruction && !miningNewBlock);
+                    !miningObstruction && !miningNewBlock && !miningDescentBlock);
             }
             return;
         }
@@ -500,9 +510,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     || movement == MiningMovementController.Result.STUCK) {
                 MOVEMENT.stop(client);
                 registerFailure(movement == MiningMovementController.Result.STUCK
-                        ? "Đứng yên 15 giây; đang vẽ lại lộ trình"
+                        ? "Đứng yên " + AutoMineVNConfig.routeReplanSeconds
+                            + " giây; đang vẽ lại lộ trình"
                         : "Đường tới block bị chặn; đang tính lại hướng tiếp cận",
-                    !miningObstruction && !miningNewBlock);
+                    !miningObstruction && !miningNewBlock && !miningDescentBlock);
             }
             return;
         }
@@ -568,7 +579,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             waitForServerTicks = 0;
             if (!startedBreaking) {
                 registerFailure("Thao tác đào bị từ chối",
-                    !miningObstruction && !miningNewBlock);
+                    !miningObstruction && !miningNewBlock && !miningDescentBlock);
                 resetBreaking(client);
             }
             return;
@@ -588,6 +599,13 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     beginPickupWait(target, false);
                     return;
                 }
+                if (miningDescentBlock) {
+                    // Keep the current plan target; after falling, plan again
+                    // from the lower floor. The support block is not plan progress.
+                    MOVEMENT.clear();
+                    beginPickupWait(target, false);
+                    return;
+                }
                 // Move to the next block immediately; collect this
                 // block's drops later without interrupting mining.
                 SESSION.markCurrentMined();
@@ -595,7 +613,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
                 resetBreaking(client);
                 registerFailure("Chưa nhận xác nhận block từ máy chủ",
-                    !miningObstruction && !miningNewBlock);
+                    !miningObstruction && !miningNewBlock && !miningDescentBlock);
             }
         }
     }
