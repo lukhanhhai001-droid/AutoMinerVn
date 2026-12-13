@@ -26,9 +26,9 @@ public final class MiningMovementController {
 
     private static final int MOVEMENT_TIMEOUT_TICKS = 120;
     private static final double PROGRESS_EPSILON_SQUARED = 0.0025;
-    private static final double WAYPOINT_CENTER_EPSILON_SQUARED = 0.025;
-    private static final float TURN_RATE_DEGREES = 12.0F;
-    private static final float MOVE_ALIGNMENT_DEGREES = 18.0F;
+    // Smaller yaw steps and a wider steering window avoid repeated stop-turn-go movement.
+    private static final float TURN_RATE_DEGREES = 6.0F;
+    private static final float MOVE_ALIGNMENT_DEGREES = 35.0F;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
         if (client == null || client.player == null || client.world == null
@@ -89,16 +89,11 @@ public final class MiningMovementController {
         }
 
         if (feet.equals(waypoint)) {
-            double centerDx = waypoint.getX() + 0.5 - client.player.getX();
-            double centerDz = waypoint.getZ() + 0.5 - client.player.getZ();
-            if (centerDx * centerDx + centerDz * centerDz
-                    > WAYPOINT_CENTER_EPSILON_SQUARED) {
-                steer(client, waypoint, MOVE_ALIGNMENT_DEGREES);
-                return Result.MOVING;
-            }
-
-            stop(client);
+            // Advance as soon as the player enters the waypoint block. Do not
+            // brake to stand exactly at its center: continuous walking makes
+            // long routes feel much smoother and avoids a stop at every tile.
             if (!follower.confirmReached(feet)) {
+                stop(client);
                 clear();
                 return Result.BLOCKED;
             }
@@ -160,7 +155,7 @@ public final class MiningMovementController {
 
     /**
      * Turns gradually while allowing forward movement once the heading is
-     * close enough. This removes the old rotate-stop-rotate-stop behaviour.
+     * close enough. Small yaw increments and continuous waypoint handoff reduce jerk.
      */
     private static void steer(MinecraftClient client, BlockPos waypoint,
                               float movementAlignment) {
@@ -174,7 +169,7 @@ public final class MiningMovementController {
         client.player.setYaw(client.player.getYaw() + yawStep);
         client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 4.0F));
 
-        // Do not walk while facing substantially away from the waypoint.
+        // Keep walking through gentle corrections; rotate in place only when badly misaligned.
         client.options.forwardKey.setPressed(Math.abs(yawDelta) <= movementAlignment);
         client.options.sprintKey.setPressed(false);
     }
