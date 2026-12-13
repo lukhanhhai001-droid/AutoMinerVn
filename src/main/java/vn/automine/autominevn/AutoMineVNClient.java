@@ -45,9 +45,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static final ArrayDeque<BlockPos> newBlockTargets = new ArrayDeque<>();
     private static final Set<BlockPos> queuedNewBlocks = new HashSet<>();
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
-    private static BlockPos pendingFloorPos;
-    private static int floorConfirmTicks;
-    private static int floorPlacementCooldown;
     // Temporary priority target used to open the next layer directly beneath the player.
     private static BlockPos floorOverrideTarget;
 
@@ -223,8 +220,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
     public static void onBlockAppeared(BlockPos pos) {
         if (pos == null || SESSION.state() != MiningSession.State.RUNNING || !AREA.contains(pos)) return;
         BlockPos immutable = pos.toImmutable();
-        // Do not re-queue the temporary support block that this mod itself placed.
-        if (immutable.equals(pendingFloorPos)) return;
         if (queuedNewBlocks.add(immutable)) newBlockTargets.addFirst(immutable);
         if (immutable.equals(occlusionTarget)) occlusionTarget = null;
     }
@@ -358,14 +353,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             return;
         }
-        // Safety placement is only a last resort over a drop deeper than
-        // two full blocks. Never place into the active under-feet target:
-        // that block must be mined to descend to the next selected layer.
-        if (!target.equals(feetBlock.down()) && tickFloorPlacement(client)) {
-            resetBreaking(client);
-            return;
-        }
-
         if (target.equals(feetBlock)) {
             resetBreaking(client);
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
@@ -589,125 +576,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
         floorOverrideTarget = underFeet.toImmutable();
     }
 
-    /**
-     * Places one ordinary block directly beneath the player only when there
-     * are at least two consecutive air blocks below. The placement is
-     * anchored to a solid side face, so it never attempts unsupported placement.
-     * The caller excludes the active block-under-feet mining target.
-     */
-    private static boolean tickFloorPlacement(MinecraftClient client) {
-        if (client.interactionManager == null || client.player == null) return false;
-        // Do not interfere with a natural layer transition while airborne.
-        // Safety placement is considered only while firmly standing.
-        if (!client.player.isOnGround()) return false;
-        if (floorPlacementCooldown > 0) {
-            floorPlacementCooldown--;
-            return true;
-        }
-
-        if (pendingFloorPos != null) {
-            BlockState placed = client.world.getBlockState(pendingFloorPos);
-            if (!placed.isAir() && placed.getFluidState().isEmpty()
-                    && !placed.getCollisionShape(client.world, pendingFloorPos).isEmpty()) {
-                pendingFloorPos = null;
-                floorConfirmTicks = 0;
-                return true;
-            }
-            if (++floorConfirmTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
-                pendingFloorPos = null;
-                floorConfirmTicks = 0;
-                floorPlacementCooldown = 20;
-                return false;
-            }
-            return true;
-        }
-
-        BlockPos feet = BlockPos.ofFloored(client.player.getX(),
-            client.player.getY() - 0.05, client.player.getZ());
-        BlockPos placePos = feet.down();
-        if (!AREA.contains(placePos)) return false;
-
-        // Count empty cells starting immediately below the feet. Require
-        // at least THREE consecutive air blocks (strictly deeper than 2).
-        // One- and two-block gaps must never trigger support placement.
-        int gapDepth = 0;
-        BlockPos scan = placePos;
-        while (gapDepth < 16 && client.world.getBlockState(scan).isAir()) {
-            gapDepth++;
-            scan = scan.down();
-        }
-        if (gapDepth < 3) return false;
-
-        BlockState replaceState = client.world.getBlockState(placePos);
-        if (!replaceState.isReplaceable() || !replaceState.getFluidState().isEmpty()
-                || client.world.getBlockEntity(placePos) != null) return false;
-
-        // Vanilla placement needs a real neighboring support face. Search
-        // horizontal neighbors at the placement height; do not place in midair.
-        Direction[] sides = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
-        BlockPos supportPos = null;
-        Direction clickedFace = null;
-        for (Direction side : sides) {
-            BlockPos candidate = placePos.offset(side);
-            if (!AREA.contains(candidate)) continue;
-            BlockState support = client.world.getBlockState(candidate);
-            if (support.getFluidState().isEmpty()
-                    && !support.getCollisionShape(client.world, candidate).isEmpty()
-                    && client.world.getBlockEntity(candidate) == null) {
-                supportPos = candidate;
-                clickedFace = side.getOpposite();
-                break;
-            }
-        }
-        if (supportPos == null) return false;
-
-        int slot = -1;
-        for (int i = 0; i < 9; i++) {
-            ItemStack stack = client.player.getInventory().getStack(i);
-            if (stack.getItem() instanceof BlockItem blockItem) {
-                BlockState candidate = blockItem.getBlock().getDefaultState();
-                if (!candidate.isAir() && candidate.getFluidState().isEmpty()
-                        && !candidate.getCollisionShape(client.world, placePos).isEmpty()) {
-                    slot = i;
-                    break;
-                }
-            }
-        }
-        if (slot < 0) return false;
-
-        client.player.getInventory().setSelectedSlot(slot);
-        Vec3d hitPos = new Vec3d(placePos.getX() + 0.5,
-            placePos.getY() + 0.5, placePos.getZ() + 0.5);
-        switch (clickedFace.getAxis()) {
-            case X -> hitPos = new Vec3d(
-                clickedFace == Direction.EAST ? supportPos.getX() + 1.0 : supportPos.getX(),
-                placePos.getY() + 0.5, placePos.getZ() + 0.5);
-            case Y -> hitPos = new Vec3d(placePos.getX() + 0.5,
-                clickedFace == Direction.UP ? supportPos.getY() + 1.0 : supportPos.getY(),
-                placePos.getZ() + 0.5);
-            case Z -> hitPos = new Vec3d(placePos.getX() + 0.5,
-                placePos.getY() + 0.5, clickedFace == Direction.SOUTH
-                    ? supportPos.getZ() + 1.0 : supportPos.getZ());
-        }
-        BlockHitResult hit = new BlockHitResult(hitPos, clickedFace, supportPos, false);
-        ActionResult result = client.interactionManager.interactBlock(
-            client.player, Hand.MAIN_HAND, hit);
-        if (result.isAccepted()) {
-            pendingFloorPos = placePos.toImmutable();
-            floorConfirmTicks = 0;
-            return true;
-        }
-        floorPlacementCooldown = 20;
-        return false;
-    }
-
     private static void clearMiningTransientState() {
         occlusionTarget = null;
         newBlockTargets.clear();
         queuedNewBlocks.clear();
-        pendingFloorPos = null;
-        floorConfirmTicks = 0;
-        floorPlacementCooldown = 0;
         floorOverrideTarget = null;
     }
 
