@@ -17,8 +17,8 @@ import java.util.Optional;
  * exact target block. Planning only: this class never moves the player.
  */
 public final class MiningApproachPlanner {
-    private static final int HORIZONTAL_SEARCH_RADIUS = 2;
-    private static final int MAX_HORIZONTAL_MANHATTAN = 2;
+    private static final int HORIZONTAL_SEARCH_RADIUS = 1;
+    private static final int MAX_HORIZONTAL_MANHATTAN = 1;
     private static final int[] FEET_Y_OFFSETS = {-1, 0, 1};
 
     private MiningApproachPlanner() {}
@@ -83,7 +83,7 @@ public final class MiningApproachPlanner {
             }
         }
 
-        // The mining position must be genuinely close to the target. Prefer
+        // The mining position must be directly beside the target (one horizontal block away). Prefer
         // the smallest target offset first; among equally close positions,
         // prefer the shortest trip from the player and the least elevation
         // change. This prevents choosing a convenient but unnecessarily
