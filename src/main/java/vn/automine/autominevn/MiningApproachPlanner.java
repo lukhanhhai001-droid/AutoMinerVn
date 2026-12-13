@@ -152,13 +152,27 @@ public final class MiningApproachPlanner {
 
     private static boolean hasExactLineOfSight(
             World world, Entity entity, Vec3d eye, BlockPos target, double reach) {
+        var shape = world.getBlockState(target).getOutlineShape(world, target);
+        var bounds = shape.getBoundingBox();
+        if (bounds.isEmpty()) {
+            bounds = world.getBlockState(target).getCollisionShape(world, target).getBoundingBox();
+        }
+        if (bounds.isEmpty()) return false;
+
+        double minX = target.getX() + bounds.minX + 0.001;
+        double minY = target.getY() + bounds.minY + 0.001;
+        double minZ = target.getZ() + bounds.minZ + 0.001;
+        double maxX = target.getX() + bounds.maxX - 0.001;
+        double maxY = target.getY() + bounds.maxY - 0.001;
+        double maxZ = target.getZ() + bounds.maxZ - 0.001;
+        double midX = (minX + maxX) * 0.5;
+        double midY = (minY + maxY) * 0.5;
+        double midZ = (minZ + maxZ) * 0.5;
         Vec3d[] points = {
-            new Vec3d(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.01),
-            new Vec3d(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.99),
-            new Vec3d(target.getX() + 0.01, target.getY() + 0.5, target.getZ() + 0.5),
-            new Vec3d(target.getX() + 0.99, target.getY() + 0.5, target.getZ() + 0.5),
-            new Vec3d(target.getX() + 0.5, target.getY() + 0.99, target.getZ() + 0.5),
-            new Vec3d(target.getX() + 0.5, target.getY() + 0.01, target.getZ() + 0.5)
+            new Vec3d(midX, midY, midZ),
+            new Vec3d(midX, maxY, midZ), new Vec3d(midX, minY, midZ),
+            new Vec3d(minX, midY, midZ), new Vec3d(maxX, midY, midZ),
+            new Vec3d(midX, midY, minZ), new Vec3d(midX, midY, maxZ)
         };
         for (Vec3d point : points) {
             if (eye.squaredDistanceTo(point) > reach * reach) continue;
