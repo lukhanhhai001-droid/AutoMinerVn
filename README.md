@@ -1,6 +1,6 @@
 # Auto MineVN
 
-**Auto MineVN** là mod Fabric phía client dành cho Minecraft Java **1.21.11**, thiết kế để hỗ trợ đào theo vùng B1–B2 bằng các thao tác chơi bình thường. Mục tiêu triển khai là dùng được trên Zalith Launcher Android và các launcher Fabric tương thích.
+**Auto MineVN** là mod Fabric phía client cho Minecraft Java **1.21.11**, hỗ trợ đào theo vùng B1–B2 bằng thao tác di chuyển và đào thông thường của Minecraft. Dự án hướng đến Fabric trên PC và launcher Android như Zalith Launcher.
 
 ## Điều khiển
 
@@ -8,47 +8,55 @@
 |---|---|
 | G | Chọn góc B1 tại vị trí người chơi |
 | H | Chọn góc B2 tại vị trí người chơi |
-| J | Chạy / Tạm dừng thủ công |
+| J | Chạy / Tạm dừng |
 | K | Dừng phiên đào |
 | P | Bật / Tắt chờ nhặt vật phẩm |
 
-Mở **Mods → Auto MineVN → Configure** để dùng menu. Cần cài **Mod Menu** tương thích nếu muốn mở cấu hình từ danh sách Mods.
+Mở **Mods → Auto MineVN → Configure** (cần Mod Menu tương thích) để mở menu điều khiển và phần **Cài đặt** trong game.
 
 ## Cách hoạt động
 
 1. Chọn hai góc B1 và B2 để tạo vùng hình hộp.
-2. Mod lập thứ tự đào zíc-zắc theo từng hàng, hoàn thành lớp trên rồi chuyển xuống lớp dưới.
-3. Mod tìm đường đi ngang cùng độ cao bằng phím tiến thông thường, sau đó đào từng block khi block nằm trong tầm tương tác vanilla và đang được ngắm trúng.
-4. Mod chọn công cụ phù hợp trong 9 ô hotbar, có kiểm tra độ bền dự phòng.
-5. Khi đào xong, mod chờ world cập nhật rồi mới cộng tiến độ. Có thể bật chờ item rơi gần vị trí vừa đào.
-6. Phần trăm hoàn thành, số block và mục tiêu hiện tại được hiển thị trên HUD/action bar.
+2. Mod lập lộ trình zíc-zắc theo từng hàng, ưu tiên hoàn thành tầng cao trước rồi chuyển dần xuống tầng thấp.
+3. Khi sang tầng thấp, có hai kiểu xuống tầng trong **Cài đặt**:
+   - **Đi bộ xuống đúng tầng:** tìm đường an toàn để người chơi xuống cao độ của tầng mục tiêu trước khi tiếp tục đào. Khi mục tiêu ở tầng thấp hơn, bộ tìm vị trí đứng không chọn ô đứng phía trên mục tiêu.
+   - **Đào block dưới chân:** nếu người chơi đang đứng trên block hỗ trợ thuộc vùng B1–B2 và tầng mục tiêu nằm thấp hơn, mod có thể đào block hỗ trợ ngay dưới chân để người chơi rơi xuống. Block hỗ trợ ngoài vùng chọn sẽ không bị đào; mod chuyển sang tìm đường đi bộ.
+4. Sau khi đến vị trí tiếp cận, mod chỉ đào khi tia ngắm vanilla xác nhận đúng block mục tiêu và block nằm trong tầm tương tác thực tế của người chơi/máy chủ.
+5. Mod chọn công cụ phù hợp trong 9 ô hotbar và giữ lại một phần độ bền dự phòng.
+6. Có thể bật chờ vật phẩm rơi gần block vừa đào. Tiến độ, tầng hiện tại và tọa độ mục tiêu được hiển thị trên HUD/action bar.
+7. Block mới xuất hiện trong vùng chọn có thể được ưu tiên xử lý trước lộ trình đang chạy.
 
-## Xử lý lỗi và tạm dừng
+## Cài đặt trong game
 
-- Lỗi tạm thời như hụt ngắm, thao tác đào bị từ chối hoặc máy chủ cập nhật chậm sẽ được thử lại sau khoảng nghỉ; không còn tự tạm dừng chỉ vì đã đủ 3 lần thử.
-- Phím **J** dùng để tạm dừng hoặc chạy tiếp; phím **K** dừng phiên.
-- Các tình huống an toàn nghiêm trọng vẫn có thể tự tạm dừng, ví dụ phát hiện nguy cơ chất lỏng/trọng lực gần mục tiêu, người chơi thiếu nền an toàn hoặc không có công cụ phù hợp. Đây là chốt bảo vệ, không phải lỗi thử lại thông thường.
-- Giới hạn vùng tối đa **1.000.000 block** để tránh chọn nhầm khu vực quá lớn.
+Các giá trị được lưu trong `config/autominevn.properties`.
 
-## Giới hạn hiện tại
+| Tùy chọn | Mặc định | Phạm vi |
+|---|---:|---:|
+| Thời gian vẽ lại lộ trình khi bị kẹt | 15 giây | 5–60 giây |
+| Khoảng cách đứng để đào | 2 block | 1–4 block |
+| Tầm đào tối đa mong muốn | 4.5 block | 2.0–4.5 block |
+| Kiểu xuống tầng | Đi bộ xuống đúng tầng | Đi bộ / Đào block dưới chân |
 
-- Bộ di chuyển hiện chỉ xử lý đường đi ngang cùng độ cao; chưa tự nhảy, leo dốc, vượt hố sâu hoặc xử lý địa hình phức tạp.
-- Cơ chế đào hiện là tiếp cận mục tiêu rồi đào trong tầm tương tác bình thường; **chưa phải cơ chế vừa đi vừa đào liên tục ở vị trí cách người chơi 2 block**.
-- Chưa có khung viền vùng chọn 3D xuyên địa hình như Litematica.
-- Việc nhặt vật phẩm hiện chỉ chờ item rơi gần block vừa đào, không bảo đảm thu gom được vật phẩm ở xa.
-- Cần thử nghiệm thực tế trong game và trên máy chủ mục tiêu; CI build thành công không thay thế cho kiểm thử gameplay.
+Tầm đào cấu hình không thể vượt quá tầm tương tác vanilla do trò chơi cung cấp.
 
-Mod không mở rộng tầm đào, không dịch chuyển tức thời, không bỏ qua bảo vệ máy chủ và không có chức năng né anti-cheat. Chỉ sử dụng trên máy chủ cho phép.
+## Xử lý lỗi và giới hạn an toàn
+
+- Khi đường đi bị chặn hoặc người chơi không tiến triển trong thời gian cấu hình, mod dừng di chuyển và tính lại lộ trình.
+- Các lỗi tạm thời như hụt ngắm, máy chủ cập nhật chậm hoặc thao tác đào bị từ chối được thử lại sau khoảng nghỉ.
+- Mod không tự đặt block hỗ trợ.
+- Chế độ đào dưới chân chỉ đào block hỗ trợ nằm trong vùng đã chọn; không đào block ở ngoài vùng B1–B2 để tạo đường xuống.
+- Dung nham gần mục tiêu, thiếu công cụ phù hợp hoặc điều kiện đứng không an toàn có thể khiến mục tiêu được tạm hoãn/thử lại.
+- Giới hạn vùng chọn tối đa **1.000.000 block** để tránh chọn nhầm khu vực quá lớn.
+- Mod không mở rộng tầm đào, không dịch chuyển tức thời và không bỏ qua kiểm tra của máy chủ. Máy chủ có thể từ chối thao tác hoặc hạn chế hành vi của client mod.
 
 ## Tương thích
 
-Mod yêu cầu:
 - Minecraft Java **1.21.11**
 - Fabric Loader tương thích
 - Fabric API tương thích với 1.21.11
 - Java **21**
 
-Có thể cài cùng JAR trên Zalith Launcher, PojavLauncher, Fold Craft Launcher hoặc launcher PC nếu profile đáp ứng các yêu cầu trên. Đây là tương thích theo nền tảng Fabric; từng thiết bị/launcher vẫn cần kiểm thử riêng.
+Có thể cài JAR trên Zalith Launcher, PojavLauncher, Fold Craft Launcher hoặc launcher PC nếu profile đáp ứng các yêu cầu trên. Từng thiết bị, launcher và máy chủ vẫn cần kiểm thử thực tế.
 
 ## Cài đặt
 
@@ -67,3 +75,5 @@ gradle build
 ```
 
 JAR nằm trong `build/libs/`. GitHub Actions tự chạy build khi có commit lên nhánh `main`.
+
+> CI build thành công xác nhận mã nguồn biên dịch được; không thay thế cho kiểm thử gameplay trên launcher và máy chủ thực tế.
