@@ -17,8 +17,8 @@ import java.util.Optional;
  * The player must settle at the center of that tile before mining.
  */
 public final class MiningApproachPlanner {
-    // Stand beside the target at a reachable floor height; never stand on the target.
-    private static final int[] FEET_Y_OFFSETS = {1, 0, -1};
+    // Only stand beside the target on its exact Y level; never stand above it.
+    private static final int[] FEET_Y_OFFSETS = {0};
 
     private MiningApproachPlanner() {}
 
@@ -49,15 +49,10 @@ public final class MiningApproachPlanner {
         Vec3d targetCenter = Vec3d.ofCenter(target);
         List<BlockPos> candidates = new ArrayList<>();
 
-        // When walking down to a lower layer, never choose a standing tile
-        // above that target: first reach its own Y level (or one below it).
-        // Dig-down mode retains the normal candidate set because the client
-        // may mine a selected support block underfoot before approaching.
-        // Fixed one-block approach: stop in the adjacent tile and mine the block in front.
-        final int configuredDistance = 1;
-        int[] feetOffsets = target.getY() < currentFeet.getY()
-                && AutoMineVNConfig.descentMode == 0
-            ? new int[] {0, -1} : FEET_Y_OFFSETS;
+        // Fixed one-block side approach on the target's exact Y level.
+        // Never choose a tile above the target or mine down from the player's feet.
+        final int configuredDistance = AutoMineVNConfig.miningDistance;
+        int[] feetOffsets = FEET_Y_OFFSETS;
         for (int dy : feetOffsets) {
             for (int dx = -configuredDistance; dx <= configuredDistance; dx++) {
                 for (int dz = -configuredDistance; dz <= configuredDistance; dz++) {
@@ -109,7 +104,7 @@ public final class MiningApproachPlanner {
         int vertical = Math.abs(requiredFeet.getY() - target.getY());
         // Every fixed route stand must be a side tile, never the block above
         // the target. Layer-entry targets use findPlan() to choose a safe side tile.
-        if (horizontal != 1 || vertical > 1
+        if (horizontal != 1 || vertical != 0
                 || !MiningSafetyScanner.isSafeWalkingPosition(world, requiredFeet)) {
             return Optional.empty();
         }
@@ -142,7 +137,7 @@ public final class MiningApproachPlanner {
         int horizontal = Math.abs(feet.getX() - target.getX())
             + Math.abs(feet.getZ() - target.getZ());
         int vertical = Math.abs(feet.getY() - target.getY());
-        if (horizontal != 1 || vertical > 1) return false;
+        if (horizontal != 1 || vertical != 0) return false;
         // A valid side tile is not enough: require the player to stand centered
         // within that exact block so the mining line is straight and not skewed.
         double centerDx = feet.getX() + 0.5 - entity.getX();
