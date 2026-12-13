@@ -183,6 +183,12 @@ public final class MiningMovementController {
         return current + MathHelper.clamp(delta, -maxStep, maxStep);
     }
 
+    /** True while a route for this exact target is currently being followed. */
+    public boolean isApproaching(BlockPos target) {
+        return target != null && plannedTarget != null
+            && plannedTarget.equals(target) && follower.hasRoute();
+    }
+
     public void stop(MinecraftClient client) {
         if (client != null && client.options != null) {
             client.options.forwardKey.setPressed(false);
