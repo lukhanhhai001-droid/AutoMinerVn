@@ -50,6 +50,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
     // Newly placed blocks inside the selected cuboid are queued ahead of the normal plan.
     private static final ArrayDeque<BlockPos> newBlockTargets = new ArrayDeque<>();
     private static final Set<BlockPos> queuedNewBlocks = new HashSet<>();
+    // Incremental scan of a newly populated priority layer; bounded per tick to avoid freezes.
+    private static int priorityLayerY = Integer.MIN_VALUE;
+    private static long priorityLayerScanIndex;
+    private static boolean priorityLayerScanning;
+    private static final int PRIORITY_SCAN_BUDGET_PER_TICK = 4096;
     private static boolean pendingPickupAdvancesSession;
     private record PickupTask(BlockPos pos, boolean advancesSession) {
         private PickupTask { pos = pos.toImmutable(); }
@@ -180,7 +185,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 // Newly placed blocks take priority even while the previous
                 // target's drops are being collected. Resume that pickup wait
                 // after the priority queue has been cleared.
-                if (pendingPickupPos != null && newBlockTargets.isEmpty()) tickPickupWait(client);
+                if (pendingPickupPos != null && newBlockTargets.isEmpty() && !priorityLayerScanning) tickPickupWait(client);
                 else tickMining(client);
             }
             if (++hudTicker >= 10) {
@@ -251,10 +256,51 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     /** Called by the client-world mixin after an air cell becomes a real block. */
     public static void onBlockAppeared(BlockPos pos) {
-        if (pos == null || SESSION.state() != MiningSession.State.RUNNING || !AREA.contains(pos)) return;
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (pos == null || client.world == null || SESSION.state() != MiningSession.State.RUNNING
+                || !AREA.contains(pos)) return;
+        BlockPos current = SESSION.currentTarget();
+        // Only interrupt the current route for a block at the current or a higher layer.
+        if (current != null && pos.getY() < current.getY()) return;
+
+        if (priorityLayerY == Integer.MIN_VALUE || pos.getY() > priorityLayerY) {
+            newBlockTargets.clear();
+            queuedNewBlocks.clear();
+            priorityLayerY = pos.getY();
+            priorityLayerScanIndex = 0L;
+            priorityLayerScanning = true;
+            resetBreaking(client);
+        } else if (pos.getY() < priorityLayerY) {
+            return;
+        }
         BlockPos immutable = pos.toImmutable();
-        // Automatic block-placement / newly-placed-block priority is disabled.
-        // The selected serpentine target remains the only mining target.
+        if (!client.world.getBlockState(immutable).isAir() && queuedNewBlocks.add(immutable)) {
+            newBlockTargets.addLast(immutable);
+        }
+    }
+
+    /** Scans a newly populated layer in small batches, highest Y first. */
+    private static void scanPriorityLayer(MinecraftClient client) {
+        if (!priorityLayerScanning || client.world == null || !AREA.isComplete()) return;
+        long width = (long) AREA.maxX() - AREA.minX() + 1L;
+        long depth = (long) AREA.maxZ() - AREA.minZ() + 1L;
+        long total = width * depth;
+        int scanned = 0;
+        while (priorityLayerScanIndex < total && scanned < PRIORITY_SCAN_BUDGET_PER_TICK) {
+            long row = priorityLayerScanIndex / width;
+            long offset = priorityLayerScanIndex % width;
+            int z = (int) (AREA.minZ() + row);
+            int x = (int) ((row & 1L) == 0L
+                ? AREA.minX() + offset : AREA.maxX() - offset);
+            BlockPos candidate = new BlockPos(x, priorityLayerY, z);
+            if (!client.world.getBlockState(candidate).isAir()
+                    && queuedNewBlocks.add(candidate)) {
+                newBlockTargets.addLast(candidate);
+            }
+            priorityLayerScanIndex++;
+            scanned++;
+        }
+        if (priorityLayerScanIndex >= total) priorityLayerScanning = false;
     }
 
     private static void discardInactiveNewTargets(MinecraftClient client) {
@@ -275,7 +321,13 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     private static void tickMining(MinecraftClient client) {
         if (client.interactionManager == null || failureCooldownTicks > 0) return;
+        scanPriorityLayer(client);
         discardInactiveNewTargets(client);
+        if (newBlockTargets.isEmpty() && priorityLayerScanning) return;
+        if (newBlockTargets.isEmpty() && !priorityLayerScanning) {
+            priorityLayerY = Integer.MIN_VALUE;
+            priorityLayerScanIndex = 0L;
+        }
         BlockPos sessionTarget = SESSION.currentTarget();
         // Fast-forward over already-empty cells in bounded batches. A large
         // selected cuboid may contain many air blocks; checking only one per
@@ -375,12 +427,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        // Always approach to a same-height tile exactly one block beside the
-        // target before aiming or mining. Never mine the selected target from afar.
-        boolean standingBesideTarget = feetBlock.getY() == target.getY()
-            && Math.abs(feetBlock.getX() - target.getX())
-                + Math.abs(feetBlock.getZ() - target.getZ()) == 1;
-        if (!standingBesideTarget) {
+        // Prefer standing directly on top of the target and mining downward.
+        // If that is not possible, use a safe approach within two horizontal blocks.
+        double reach = client.player.getBlockInteractionRange();
+        boolean atApproach = MiningApproachPlanner.isApproachPosition(
+            client.world, client.player, feetBlock, target, client.player.getEyePos(), reach);
+        if (!atApproach) {
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
             if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
                     || movement == MiningMovementController.Result.BLOCKED) {
@@ -393,8 +445,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         MOVEMENT.stop(client);
         MOVEMENT.clear();
 
-        // Only after reaching the adjacent tile, test the normal vanilla ray.
-        double reach = client.player.getBlockInteractionRange();
+        // Only after reaching a validated approach tile, test the normal vanilla ray.
         HitResult currentHit = client.player.raycast(reach, 1.0F, false);
         BlockHitResult blockHit = currentHit instanceof BlockHitResult currentBlockHit
                 && currentBlockHit.getBlockPos().equals(target)
@@ -569,6 +620,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
         pendingPickupPos = null;
         pendingPickupAdvancesSession = false;
         deferredPickupTasks.clear();
+        priorityLayerY = Integer.MIN_VALUE;
+        priorityLayerScanIndex = 0L;
+        priorityLayerScanning = false;
         pickupWaitTicks = 0;
     }
 
