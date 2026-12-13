@@ -27,7 +27,7 @@ public final class AutoMineVNMenuScreen extends Screen {
     @Override
     protected void init() {
         int center = this.width / 2;
-        int top = this.height / 2 - 76;
+        int top = this.height / 2 - 88;
         int width = Math.min(220, this.width - 24);
         int x = center - width / 2;
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Chọn góc B1"), b -> { selectB1.run(); this.close(); })
@@ -40,8 +40,11 @@ public final class AutoMineVNMenuScreen extends Screen {
             .dimensions(x, top + 75, width, 20).build());
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Bật / Tắt nhặt đồ"), b -> { pickup.run(); this.close(); })
             .dimensions(x, top + 100, width, 20).build());
+        this.addDrawableChild(ButtonWidget.builder(Text.literal("Cài đặt"), b -> {
+            if (this.client != null) this.client.setScreen(new AutoMineVNSettingsScreen(this));
+        }).dimensions(x, top + 125, width, 20).build());
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Quay lại"), b -> this.close())
-            .dimensions(x, top + 125, width, 20).build());
+            .dimensions(x, top + 150, width, 20).build());
     }
 
     @Override
