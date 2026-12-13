@@ -180,11 +180,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
             if (failureCooldownTicks > 0) failureCooldownTicks--;
             if (SESSION.state() == MiningSession.State.RUNNING) {
-                // Newly placed blocks take priority even while the previous
-                // target's drops are being collected. Resume that pickup wait
-                // after the priority queue has been cleared.
-                if (pendingPickupPos != null && newBlockTargets.isEmpty()) tickPickupWait(client);
-                else tickMining(client);
+                // Keep mining the next planned/priority target immediately.
+                // Drop collection is deferred until the selected area is done,
+                // so pickup travel never interrupts continuous target discovery.
+                tickMining(client);
+            } else if (SESSION.state() == MiningSession.State.COMPLETED
+                    && pendingPickupPos != null) {
+                // Once all targets are mined, collect the pending drops in order.
+                tickPickupWait(client);
             }
             if (++hudTicker >= 10) {
                 hudTicker = 0;
@@ -286,7 +289,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // selected cuboid may contain many air blocks; checking only one per
         // tick makes target discovery needlessly slow.
         int emptyCellsScanned = 0;
-        while (newBlockTargets.isEmpty() && sessionTarget != null && emptyCellsScanned < 256
+        while (newBlockTargets.isEmpty() && sessionTarget != null && emptyCellsScanned < 1024
                 && AREA.contains(sessionTarget)
                 && client.world.getBlockState(sessionTarget).isAir()) {
             SESSION.markCurrentMined();
@@ -438,12 +441,13 @@ public final class AutoMineVNClient implements ClientModInitializer {
             float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
             float pitchDelta = MathHelper.wrapDegrees(pitch - client.player.getPitch());
             client.player.setYaw(client.player.getYaw()
-                + MathHelper.clamp(yawDelta, -28.0F, 28.0F));
+                + MathHelper.clamp(yawDelta, -75.0F, 75.0F));
             client.player.setPitch(client.player.getPitch()
-                + MathHelper.clamp(pitchDelta, -20.0F, 20.0F));
+                + MathHelper.clamp(pitchDelta, -50.0F, 50.0F));
 
-            // Let the camera settle before testing the ray again.
-            if (Math.abs(yawDelta) > 1.5F || Math.abs(pitchDelta) > 1.5F) {
+            // Turn toward the selected face faster, then verify the exact
+            // vanilla ray hit before starting the normal mining interaction.
+            if (Math.abs(yawDelta) > 2.5F || Math.abs(pitchDelta) > 2.5F) {
                 resetBreaking(client);
                 return;
             }
