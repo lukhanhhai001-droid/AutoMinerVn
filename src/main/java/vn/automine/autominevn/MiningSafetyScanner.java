@@ -50,20 +50,35 @@ public final class MiningSafetyScanner {
      * Airborne players are ignored while jumping or falling.
      */
     public static boolean isSafeStandingPosition(World world, BlockPos feet, boolean onGround) {
-        if (!onGround) return true;
+        return isSafeStandingPosition(world, feet, onGround, feet == null ? 0.0 : feet.getY());
+    }
+
+    /**
+     * Also recognizes a player standing on the upper surface of a bottom slab
+     * whose block cell is the player's feet cell (fractional player Y).
+     */
+    public static boolean isSafeStandingPosition(
+            World world, BlockPos feet, boolean onGround, double actualFeetY) {
+        if (world == null || feet == null || !onGround) return true;
 
         BlockPos head = feet.up();
         BlockPos supportPos = feet.down();
         BlockState feetState = world.getBlockState(feet);
         BlockState headState = world.getBlockState(head);
         BlockState support = world.getBlockState(supportPos);
+        var feetShape = feetState.getCollisionShape(world, feet);
+        boolean feetCellSupport = false;
+        if (!feetShape.isEmpty()) {
+            var bounds = feetShape.getBoundingBox();
+            double surfaceY = feet.getY() + bounds.maxY;
+            feetCellSupport = bounds.maxY > 0.0 && bounds.maxY < 1.0
+                && Math.abs(surfaceY - actualFeetY) < 0.08;
+        }
 
-        if (!feetState.getCollisionShape(world, feet).isEmpty()) return false;
+        if (!feetShape.isEmpty() && !feetCellSupport) return false;
         if (!headState.getCollisionShape(world, head).isEmpty()) return false;
-        // Water is traversable; reject lava but keep the collision/support
-        // checks needed to avoid walking through solid blocks or into voids.
         if (isLava(feetState) || isLava(headState) || isLava(support)) return false;
-        return !support.getCollisionShape(world, supportPos).isEmpty();
+        return !support.getCollisionShape(world, supportPos).isEmpty() || feetCellSupport;
     }
 
     /**
@@ -164,13 +179,25 @@ public final class MiningSafetyScanner {
      * Compatibility wrapper retained for callers that only need to detect
      * missing ground beneath a grounded player.
      */
-    public static boolean hasMissingGround(World world, BlockPos feet, boolean onGround) {
+    public static boolean hasMissingGround(
+            World world, BlockPos feet, boolean onGround, double actualFeetY) {
         if (world == null || feet == null || !onGround) return false;
         BlockPos supportPos = feet.down();
         BlockState support = world.getBlockState(supportPos);
-        // Only report genuinely missing/unsafe support. Obstructions in the
-        // player's feet or head space must never trigger automatic floor placement.
+        BlockState feetState = world.getBlockState(feet);
+        var feetShape = feetState.getCollisionShape(world, feet);
+        boolean standingOnPartialBlockInFeetCell = false;
+        if (!feetShape.isEmpty()) {
+            var bounds = feetShape.getBoundingBox();
+            standingOnPartialBlockInFeetCell = bounds.maxY > 0.0 && bounds.maxY < 1.0
+                && Math.abs(feet.getY() + bounds.maxY - actualFeetY) < 0.08;
+        }
         return !support.getFluidState().isEmpty()
-            || support.getCollisionShape(world, supportPos).isEmpty();
+            || (support.getCollisionShape(world, supportPos).isEmpty()
+                && !standingOnPartialBlockInFeetCell);
+    }
+
+    public static boolean hasMissingGround(World world, BlockPos feet, boolean onGround) {
+        return hasMissingGround(world, feet, onGround, feet == null ? 0.0 : feet.getY());
     }
 }
