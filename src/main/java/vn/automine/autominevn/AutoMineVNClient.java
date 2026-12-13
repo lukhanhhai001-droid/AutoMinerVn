@@ -6,10 +6,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.gui.DrawContext;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.BlockState;
-import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
-import net.minecraft.util.ActionResult;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;
 import net.minecraft.client.option.KeyBinding;
@@ -21,9 +18,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.Set;
 
 /**
  * Area selection, session controls, guarded single-block mining and conservative
@@ -41,9 +35,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static BlockPos breakingPos;
     // Temporary in-area block that physically occludes the current serpentine target.
     private static BlockPos occlusionTarget;
-    // Newly placed blocks inside the selected cuboid are queued ahead of the normal plan.
-    private static final ArrayDeque<BlockPos> newBlockTargets = new ArrayDeque<>();
-    private static final Set<BlockPos> queuedNewBlocks = new HashSet<>();
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
     // Temporary priority target used to open the next layer directly beneath the player.
     private static BlockPos floorOverrideTarget;
@@ -216,39 +207,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
         SESSION.stop();
     }
 
-    /** Called by the client-world mixin after an air cell becomes a real block. */
-    public static void onBlockAppeared(BlockPos pos) {
-        if (pos == null || SESSION.state() != MiningSession.State.RUNNING || !AREA.contains(pos)) return;
-        BlockPos immutable = pos.toImmutable();
-        if (queuedNewBlocks.add(immutable)) newBlockTargets.addFirst(immutable);
-        if (immutable.equals(occlusionTarget)) occlusionTarget = null;
-    }
-
-    private static void discardInactiveNewTargets(MinecraftClient client) {
-        while (!newBlockTargets.isEmpty()) {
-            BlockPos first = newBlockTargets.peekFirst();
-            if (first != null && AREA.contains(first) && !client.world.getBlockState(first).isAir()) break;
-            newBlockTargets.removeFirst();
-            if (first != null) queuedNewBlocks.remove(first);
-        }
-    }
-
-    private static void finishNewBlockTarget(BlockPos pos) {
-        if (pos == null) return;
-        if (pos.equals(newBlockTargets.peekFirst())) newBlockTargets.removeFirst();
-        else newBlockTargets.remove(pos);
-        queuedNewBlocks.remove(pos);
-    }
-
     private static void tickMining(MinecraftClient client) {
         if (client.interactionManager == null || failureCooldownTicks > 0) return;
-        discardInactiveNewTargets(client);
         BlockPos sessionTarget = SESSION.currentTarget();
         // Fast-forward over already-empty cells in bounded batches. A large
         // selected cuboid may contain many air blocks; checking only one per
         // tick makes target discovery needlessly slow.
         int emptyCellsScanned = 0;
-        while (newBlockTargets.isEmpty() && sessionTarget != null && emptyCellsScanned < 1024
+        while (sessionTarget != null && emptyCellsScanned < 1024
                 && AREA.contains(sessionTarget)
                 && client.world.getBlockState(sessionTarget).isAir()) {
             SESSION.markCurrentMined();
@@ -273,17 +239,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
             occlusionTarget = null;
             resetBreaking(client);
         }
-        BlockPos newBlockTarget = newBlockTargets.peekFirst();
-        // A physical obstruction must be cleared before the newly queued block
-        // behind it can be reached. Newly placed blocks and the floor transition
-        // target both preempt the normal serpentine plan.
+        // A physical obstruction and the under-feet layer transition take priority.
         boolean miningObstruction = occlusionTarget != null;
-        boolean miningNewBlock = !miningObstruction && newBlockTarget != null;
-        boolean miningFloorOverride = !miningObstruction && !miningNewBlock
-            && floorOverrideTarget != null;
+        boolean miningFloorOverride = !miningObstruction && floorOverrideTarget != null;
         BlockPos target = miningObstruction ? occlusionTarget
-            : (miningNewBlock ? newBlockTarget
-                : (miningFloorOverride ? floorOverrideTarget : sessionTarget));
+            : (miningFloorOverride ? floorOverrideTarget : sessionTarget);
         BlockState state = client.world.getBlockState(target);
         if (state.isAir()) {
             resetBreaking(client);
@@ -293,10 +253,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             if (miningFloorOverride) {
                 floorOverrideTarget = null;
-                return;
-            }
-            if (miningNewBlock) {
-                finishNewBlockTarget(target);
                 return;
             }
             if (!miningObstruction) SESSION.markCurrentMined();
@@ -312,15 +268,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     "Auto MineVN: Không đào block dưới chân vì không an toàn: " + hazard), true);
                 return;
             }
-            if (miningNewBlock) {
-                finishNewBlockTarget(target);
-                if (target.equals(occlusionTarget)) occlusionTarget = null;
-                client.player.sendMessage(Text.literal(
-                    "Auto MineVN: Bỏ qua block mới không an toàn: " + hazard), true);
-                return;
-            }
             registerFailure("Tạm thời bỏ qua mục tiêu nguy hiểm: " + hazard,
-                !miningObstruction && !miningNewBlock);
+                !miningObstruction);
             return;
         }
 
@@ -346,8 +295,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
             resetBreaking(client);
             if (miningObstruction) {
                 occlusionTarget = null;
-            } else if (miningNewBlock) {
-                finishNewBlockTarget(target);
             } else {
                 SESSION.skipCurrent("Bỏ qua block nằm trong vị trí đầu người chơi");
             }
@@ -360,7 +307,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     || movement == MiningMovementController.Result.BLOCKED) {
                 MOVEMENT.stop(client);
                 registerFailure("Đang tìm vị trí bên cạnh để đào block dưới chân",
-                    !miningObstruction && !miningNewBlock);
+                    !miningObstruction);
                 if (movement == MiningMovementController.Result.BLOCKED) {
                     failureCooldownTicks = 5;
                 }
@@ -395,7 +342,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     MOVEMENT.stop(client);
                     queueUnderFeetFloorTarget(client, target);
                     registerFailure("Không có nền an toàn để xuống lớp dưới",
-                        !miningObstruction && !miningNewBlock);
+                        !miningObstruction);
                 }
                 return;
             }
@@ -419,7 +366,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     || movement == MiningMovementController.Result.BLOCKED) {
                 MOVEMENT.stop(client);
                 registerFailure("Đang tìm vị trí bên cạnh để đào block dưới chân",
-                    !miningObstruction && !miningNewBlock);
+                    !miningObstruction);
             }
             return;
         }
@@ -436,7 +383,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     queueUnderFeetFloorTarget(client, target);
                 }
                 registerFailure("Đường tới block bị chặn; đang tính lại hướng tiếp cận",
-                    !miningObstruction && !miningNewBlock);
+                    !miningObstruction);
                 if (movement == MiningMovementController.Result.BLOCKED) {
                     failureCooldownTicks = 5;
                 }
@@ -546,10 +493,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     floorOverrideTarget = null;
                     return;
                 }
-                if (miningNewBlock) {
-                    finishNewBlockTarget(target);
-                        return;
-                }
                 if (!miningObstruction) SESSION.markCurrentMined();
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
                 resetBreaking(client);
@@ -578,8 +521,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     private static void clearMiningTransientState() {
         occlusionTarget = null;
-        newBlockTargets.clear();
-        queuedNewBlocks.clear();
         floorOverrideTarget = null;
     }
 
@@ -589,8 +530,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 && !client.world.getBlockState(occlusionTarget).isAir()) {
             return occlusionTarget;
         }
-        if (client.world != null) discardInactiveNewTargets(client);
-        if (!newBlockTargets.isEmpty()) return newBlockTargets.peekFirst();
         return SESSION.currentTarget();
     }
 
