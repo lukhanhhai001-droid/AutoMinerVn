@@ -43,6 +43,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static int pickupWaitTicks;
     private static final int PICKUP_WAIT_LIMIT_TICKS = 200;
     private static boolean startedBreaking;
+    // Re-align the camera to a stalled target every five seconds if the vanilla ray misses.
+    private static BlockPos aimRetryTarget;
+    private static int aimRetryTicks;
     private static final MiningMovementController MOVEMENT = new MiningMovementController();
     private static BlockPos breakingPos;
     // Temporary in-area block that physically occludes the current serpentine target.
@@ -469,9 +472,15 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
 
         if (blockHit == null) {
-            // Face the exact center of the selected block. Keep turning in
-            // place until the vanilla ray confirms this exact target; never
-            // abandon the adjacent standing tile just because the first ray misses.
+            // Keep gently correcting toward the exact target. If the ray has
+            // missed continuously for five seconds, perform a full re-alignment
+            // instead of remaining stuck with a tiny yaw/pitch error.
+            if (!target.equals(aimRetryTarget)) {
+                aimRetryTarget = target.toImmutable();
+                aimRetryTicks = 0;
+            }
+            aimRetryTicks++;
+
             Vec3d aimPoint = Vec3d.ofCenter(target);
             Vec3d delta = aimPoint.subtract(client.player.getEyePos());
             double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
@@ -482,23 +491,33 @@ public final class AutoMineVNClient implements ClientModInitializer {
             float yawDelta = MathHelper.wrapDegrees(desiredYaw - client.player.getYaw());
             float pitchDelta = MathHelper.wrapDegrees(desiredPitch - client.player.getPitch());
 
-            // Smooth, visible camera turn; pitch and yaw both converge without
-            // resetting movement or issuing another approach command.
-            client.player.setYaw(client.player.getYaw()
-                + MathHelper.clamp(yawDelta, -67.5F, 67.5F));
-            client.player.setPitch(client.player.getPitch()
-                + MathHelper.clamp(pitchDelta, -52.5F, 52.5F));
+            if (aimRetryTicks >= 100) {
+                // 100 client ticks ~= 5 seconds at 20 TPS: correct even a
+                // persistent slight misalignment, then resume vanilla ray checks.
+                client.player.setYaw(desiredYaw);
+                client.player.setPitch(desiredPitch);
+                aimRetryTicks = 0;
+            } else {
+                client.player.setYaw(client.player.getYaw()
+                    + MathHelper.clamp(yawDelta, -67.5F, 67.5F));
+                client.player.setPitch(client.player.getPitch()
+                    + MathHelper.clamp(pitchDelta, -52.5F, 52.5F));
+            }
 
             HitResult aimedHit = client.player.raycast(reach, 1.0F, false);
             if (aimedHit instanceof BlockHitResult aimedBlockHit
                     && aimedBlockHit.getBlockPos().equals(target)) {
                 blockHit = aimedBlockHit;
+                aimRetryTarget = null;
+                aimRetryTicks = 0;
             } else {
-                // Continue aiming on the next tick. Do not walk away from the
-                // adjacent tile or mine a different block.
+                // Do not leave the adjacent standing tile or mine another block.
                 resetBreaking(client);
                 return;
             }
+        } else {
+            aimRetryTarget = null;
+            aimRetryTicks = 0;
         }
 
         // We have a direct vanilla hit on the selected target: stop any
@@ -629,6 +648,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
         priorityLayerY = Integer.MIN_VALUE;
         priorityLayerScanIndex = 0L;
         priorityLayerScanning = false;
+        aimRetryTarget = null;
+        aimRetryTicks = 0;
         pickupWaitTicks = 0;
     }
 
