@@ -44,12 +44,6 @@ public final class MiningMovementController {
             return Result.NO_SAFE_ROUTE;
         }
 
-        if (isAdjacentStandingTile(feet, target)) {
-            stop(client);
-            clear();
-            return Result.ARRIVED;
-        }
-
         if (plannedTarget == null || !plannedTarget.equals(target)
                 || !follower.hasRoute()) {
             Vec3d eyePosition = client.player.getEyePos();
@@ -187,13 +181,6 @@ public final class MiningMovementController {
     private static float approachAngle(float current, float target, float maxStep) {
         float delta = MathHelper.wrapDegrees(target - current);
         return current + MathHelper.clamp(delta, -maxStep, maxStep);
-    }
-
-    private static boolean isAdjacentStandingTile(BlockPos feet, BlockPos target) {
-        int dx = Math.abs(feet.getX() - target.getX());
-        int dz = Math.abs(feet.getZ() - target.getZ());
-        // Player feet occupy the block space one level above the mined block.
-        return feet.getY() == target.getY() + 1 && dx + dz == 1;
     }
 
     public void stop(MinecraftClient client) {
