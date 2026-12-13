@@ -16,7 +16,7 @@ public final class AutoMineVNConfig {
     private static final double[] REACH_STEPS = {2.0, 2.5, 3.0, 3.5, 4.0, 4.5};
 
     public static int routeReplanSeconds = 15;
-    public static int miningDistance = 2;
+    public static int miningDistance = 1;
     public static double maxMiningReach = 4.5;
     // 0 = walk down to the target layer; 1 = mine the selected support block underfoot.
     public static int descentMode = 0;
@@ -33,7 +33,8 @@ public final class AutoMineVNConfig {
             }
         }
         routeReplanSeconds = clamp(parseInt(properties, "routeReplanSeconds", 15), 5, 60);
-        miningDistance = clamp(parseInt(properties, "miningDistance", 2), 1, 4);
+        // Fixed at one adjacent block so the player never walks ahead of the mining route.
+        miningDistance = 1;
         maxMiningReach = parseReach(properties.getProperty("maxMiningReach", "4.5"));
         descentMode = clamp(parseInt(properties, "descentMode", 0), 0, 1);
     }
@@ -49,7 +50,8 @@ public final class AutoMineVNConfig {
     }
 
     public static void changeMiningDistance(int delta) {
-        miningDistance = wrap(miningDistance + delta, 1, 4, 1);
+        miningDistance = 1;
+        save();
         save();
     }
 
