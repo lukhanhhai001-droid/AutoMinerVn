@@ -54,7 +54,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static int priorityLayerY = Integer.MIN_VALUE;
     private static long priorityLayerScanIndex;
     private static boolean priorityLayerScanning;
-    private static final int PRIORITY_SCAN_BUDGET_PER_TICK = 12288;
+    private static final int PRIORITY_SCAN_BUDGET_PER_TICK = 18432;
     private static boolean pendingPickupAdvancesSession;
     private record PickupTask(BlockPos pos, boolean advancesSession) {
         private PickupTask { pos = pos.toImmutable(); }
@@ -185,7 +185,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 // Newly placed blocks take priority even while the previous
                 // target's drops are being collected. Resume that pickup wait
                 // after the priority queue has been cleared.
-                if (pendingPickupPos != null && newBlockTargets.isEmpty() && !priorityLayerScanning) tickPickupWait(client);
+                if (false) tickPickupWait(client);
                 else tickMining(client);
             }
             if (++hudTicker >= 10) {
@@ -333,7 +333,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // selected cuboid may contain many air blocks; checking only one per
         // tick makes target discovery needlessly slow.
         int emptyCellsScanned = 0;
-        while (newBlockTargets.isEmpty() && sessionTarget != null && emptyCellsScanned < 12288
+        while (newBlockTargets.isEmpty() && sessionTarget != null && emptyCellsScanned < 18432
                 && AREA.contains(sessionTarget)
                 && client.world.getBlockState(sessionTarget).isAir()) {
             SESSION.markCurrentMined();
@@ -342,6 +342,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
         if (sessionTarget == null) {
             resetBreaking(client);
+            if (pendingPickupPos != null) tickPickupWait(client);
             return;
         }
         if (!AREA.contains(sessionTarget)) {
@@ -483,9 +484,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
             // Smooth, visible camera turn; pitch and yaw both converge without
             // resetting movement or issuing another approach command.
             client.player.setYaw(client.player.getYaw()
-                + MathHelper.clamp(yawDelta, -45.0F, 45.0F));
+                + MathHelper.clamp(yawDelta, -67.5F, 67.5F));
             client.player.setPitch(client.player.getPitch()
-                + MathHelper.clamp(pitchDelta, -35.0F, 35.0F));
+                + MathHelper.clamp(pitchDelta, -52.5F, 52.5F));
 
             HitResult aimedHit = client.player.raycast(reach, 1.0F, false);
             if (aimedHit instanceof BlockHitResult aimedBlockHit
