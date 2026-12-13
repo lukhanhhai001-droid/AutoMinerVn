@@ -18,6 +18,7 @@ public final class MiningMovementController {
 
     private final RouteFollower follower = new RouteFollower();
     private BlockPos plannedTarget;
+    private Vec3d plannedAimPoint;
     private BlockPos lastConfirmedPosition;
     private int ticksWithoutWaypointProgress;
     private double lastProgressX;
@@ -64,6 +65,7 @@ public final class MiningMovementController {
                 return Result.NO_SAFE_ROUTE;
             }
             plannedTarget = target.toImmutable();
+            plannedAimPoint = plan.get().aimPoint();
             lastConfirmedPosition = feet.toImmutable();
             ticksWithoutWaypointProgress = 0;
             lastProgressX = client.player.getX();
@@ -74,7 +76,6 @@ public final class MiningMovementController {
         BlockPos waypoint = follower.nextWaypoint();
         if (waypoint == null) {
             stop(client);
-            clear();
             return Result.ARRIVED;
         }
 
@@ -117,7 +118,6 @@ public final class MiningMovementController {
         waypoint = follower.nextWaypoint();
         if (waypoint == null) {
             stop(client);
-            clear();
             return Result.ARRIVED;
         }
         if (!MiningSafetyScanner.isSafeWalkingStep(client.world, feet, waypoint)) {
@@ -187,7 +187,19 @@ public final class MiningMovementController {
     /** True while a route for this exact target is currently being followed. */
     public boolean isApproaching(BlockPos target) {
         return target != null && plannedTarget != null
-            && plannedTarget.equals(target) && follower.hasRoute();
+            && plannedTarget.equals(target) && follower.hasRoute()
+            && !follower.isComplete();
+    }
+
+    /** Exact face sample validated by the approach planner for this target. */
+    public Vec3d aimPointFor(BlockPos target) {
+        return target != null && target.equals(plannedTarget) ? plannedAimPoint : null;
+    }
+
+    /** True when the player reached the planned standing tile for this target. */
+    public boolean hasCompletedApproach(BlockPos target) {
+        return target != null && target.equals(plannedTarget)
+            && follower.hasRoute() && follower.isComplete();
     }
 
     public void stop(MinecraftClient client) {
@@ -201,6 +213,7 @@ public final class MiningMovementController {
     public void clear() {
         follower.clear();
         plannedTarget = null;
+        plannedAimPoint = null;
         lastConfirmedPosition = null;
         ticksWithoutWaypointProgress = 0;
         lastProgressX = 0.0;

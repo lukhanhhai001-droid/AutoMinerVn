@@ -23,12 +23,15 @@ public final class MiningApproachPlanner {
 
     private MiningApproachPlanner() {}
 
-    public record Plan(BlockPos standingPosition, List<BlockPos> route) {
+    public record Plan(BlockPos standingPosition, List<BlockPos> route, Vec3d aimPoint) {
         public Plan {
             standingPosition = standingPosition.toImmutable();
             route = route.stream().map(BlockPos::toImmutable).toList();
+            if (aimPoint == null) throw new IllegalArgumentException("aimPoint");
         }
     }
+
+    private record Candidate(BlockPos feet, Vec3d aimPoint) {}
 
     public static Optional<Plan> findPlan(
             World world,
@@ -59,7 +62,7 @@ public final class MiningApproachPlanner {
         double safeReach = Math.max(0.1, interactionReach - 0.30);
         double reachSquared = safeReach * safeReach;
         Vec3d targetCenter = Vec3d.ofCenter(target);
-        List<BlockPos> candidates = new ArrayList<>();
+        List<Candidate> candidates = new ArrayList<>();
 
         for (int dy : FEET_Y_OFFSETS) {
             for (int dx = -HORIZONTAL_SEARCH_RADIUS; dx <= HORIZONTAL_SEARCH_RADIUS; dx++) {
@@ -73,8 +76,9 @@ public final class MiningApproachPlanner {
 
                     Vec3d eye = eyePositionAt(feet, eyeHeight);
                     if (eye.squaredDistanceTo(targetCenter) > reachSquared) continue;
-                    if (!hasExactLineOfSight(world, raycastEntity, eye, target, safeReach)) continue;
-                    candidates.add(feet);
+                    Optional<Vec3d> aimPoint =
+                        findExactAimPoint(world, raycastEntity, eye, target, safeReach);
+                    aimPoint.ifPresent(point -> candidates.add(new Candidate(feet, point)));
                 }
             }
         }
@@ -82,19 +86,21 @@ public final class MiningApproachPlanner {
         // Prefer the closest reachable approach, then the one requiring the
         // least vertical adjustment. Route planning is attempted in that order.
         candidates.sort(Comparator
-            .comparingInt((BlockPos feet) -> manhattan(currentFeet, feet))
-            .thenComparingInt(feet -> Math.abs(feet.getY() - currentFeet.getY()))
-            .thenComparingInt(feet -> manhattan(feet, target)));
+            .comparingInt((Candidate candidate) -> manhattan(currentFeet, candidate.feet()))
+            .thenComparingInt(candidate -> Math.abs(candidate.feet().getY() - currentFeet.getY()))
+            .thenComparingInt(candidate -> manhattan(candidate.feet(), target)));
 
-        for (BlockPos feet : candidates) {
+        for (Candidate candidate : candidates) {
             Optional<List<BlockPos>> route =
-                MiningSafetyScanner.findSafePathFromAnywhere(world, currentFeet, feet);
-            if (route.isPresent()) return Optional.of(new Plan(feet, route.get()));
+                MiningSafetyScanner.findSafePathFromAnywhere(world, currentFeet, candidate.feet());
+            if (route.isPresent()) {
+                return Optional.of(new Plan(candidate.feet(), route.get(), candidate.aimPoint()));
+            }
         }
         return Optional.empty();
     }
 
-    private static boolean hasExactLineOfSight(
+    private static Optional<Vec3d> findExactAimPoint(
             World world, Entity entity, Vec3d eye, BlockPos target, double reach) {
         // Test the center of each face. This avoids rejecting a valid side
         // approach merely because the center ray grazes a neighboring block.
@@ -112,9 +118,9 @@ public final class MiningApproachPlanner {
                 eye, point, RaycastContext.ShapeType.OUTLINE,
                 RaycastContext.FluidHandling.NONE, entity));
             if (hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK
-                    && hit.getBlockPos().equals(target)) return true;
+                    && hit.getBlockPos().equals(target)) return Optional.of(point);
         }
-        return false;
+        return Optional.empty();
     }
 
     private static Vec3d eyePositionAt(BlockPos feet, double eyeHeight) {

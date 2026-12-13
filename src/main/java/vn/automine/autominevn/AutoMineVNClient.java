@@ -420,11 +420,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 aimZ = target.getZ() + 0.98;
             }
             boolean standingAboveTarget = target.equals(feetBlock.down());
-            Vec3d aimPoint = new Vec3d(
-                aimX,
-                standingAboveTarget ? target.getY() + 0.98 : target.getY() + 0.50,
-                aimZ
-            );
+            Vec3d aimPoint = MOVEMENT.aimPointFor(target);
+            if (aimPoint == null) {
+                aimPoint = new Vec3d(
+                    aimX,
+                    standingAboveTarget ? target.getY() + 0.98 : target.getY() + 0.50,
+                    aimZ
+                );
+            }
 
             Vec3d delta = aimPoint.subtract(client.player.getEyePos());
             double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
@@ -451,6 +454,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 blockHit = aimedBlockHit;
             } else {
                 resetBreaking(client);
+                if (MOVEMENT.hasCompletedApproach(target)) MOVEMENT.clear();
                 MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
                 if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
                         || movement == MiningMovementController.Result.BLOCKED) {
