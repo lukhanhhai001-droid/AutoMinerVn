@@ -604,7 +604,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
             long row = layerScanIndex / width;
             long offset = layerScanIndex % width;
             int z = (int)(AREA.minZ() + row);
-            int x = (int)(AREA.minX() + offset);
+            // Serpentine traversal: alternate the X direction on every Z row.
+            // This avoids returning to the same side of the region after each row.
+            int x = (int)((row & 1L) == 0L
+                ? AREA.minX() + offset : AREA.maxX() - offset);
             BlockPos pos = new BlockPos(x, activeLayerY, z);
             BlockState state = client.world.getBlockState(pos);
             if (!completedCells.contains(pos) && !state.isAir()) {
@@ -626,20 +629,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
     }
 
-    /** Always choose the closest remaining block in the current highest layer. */
+    /**
+     * Consume targets in the serpentine order established by scanCurrentLayer.
+     * Alternating row direction reduces long return walks while the movement
+     * controller still plans a safe route to the exact visible side of each block.
+     * Targets deferred after a failed approach are appended to the tail.
+     */
     private static BlockPos chooseNearestTarget(MinecraftClient client) {
-        BlockPos playerPos = client.player.getBlockPos();
-        int bestIndex = 0;
-        double bestDistance = Double.MAX_VALUE;
-        for (int i = 0; i < layerTargets.size(); i++) {
-            BlockPos candidate = layerTargets.get(i);
-            double distance = candidate.getSquaredDistance(playerPos);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                bestIndex = i;
-            }
-        }
-        return layerTargets.remove(bestIndex);
+        return layerTargets.isEmpty() ? null : layerTargets.remove(0);
     }
 
     /**
