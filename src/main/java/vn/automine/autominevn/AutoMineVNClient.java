@@ -702,9 +702,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // Second transition: the shaft is already open, so wait until the player drops through it.
         double desiredFeetY = descendingLayer ? pendingLayerY : pendingLayerY + 1.0;
         boolean reachedNextHeight = client.player.getY() <= desiredFeetY + 0.05;
-        if (!reachedNextHeight && layerTransitionTicks < 80) return false;
+        boolean settledAtNextLayer = reachedNextHeight && client.player.isOnGround();
+        if (!settledAtNextLayer && layerTransitionTicks < 80) return false;
 
-        if (!descendingLayer && client.player.isOnGround()
+        if (!descendingLayer && settledAtNextLayer
                 && prepareDescentTargets(client) && !descentTargets.isEmpty()) {
             layerTransitionPending = false;
             layerTransitionTicks = 0;
