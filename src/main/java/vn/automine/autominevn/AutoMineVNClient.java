@@ -35,7 +35,6 @@ import java.util.Set;
 public final class AutoMineVNClient implements ClientModInitializer {
     private static final AreaSelection AREA = new AreaSelection();
     private static final MiningSession SESSION = new MiningSession();
-    private static boolean pickupEnabled = true;
     private static int hudTicker;
     private static int waitForServerTicks;
     private static int failureCooldownTicks;
@@ -52,8 +51,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static BlockPos occlusionTarget;
     private static BlockPos occlusionPlanTarget;
     private static int obstructionBlocksCleared;
-    private static final int MAX_ROUTE_OBSTRUCTION_BLOCKS = 2;
-    private static final double MAX_OBSTRUCTION_DISTANCE = 2.5;
     // If a support block cannot be mined, fall back to walking down for this position.
     private static BlockPos skippedDescentSupport;
     // Newly placed blocks inside the selected cuboid are queued ahead of the normal plan.
@@ -105,8 +102,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 x, y, 0xFFFFFF);
             y += 11;
             drawContext.drawTextWithShadow(client.textRenderer,
-                Text.literal("Nhặt vật phẩm: " + (pickupEnabled ? "BẬT" : "TẮT")),
-                x, y, pickupEnabled ? 0x55FF55 : 0xFFAA55);
+                Text.literal("Nhặt vật phẩm: " + (AutoMineVNConfig.pickupEnabled ? "BẬT" : "TẮT")),
+                x, y, AutoMineVNConfig.pickupEnabled ? 0x55FF55 : 0xFFAA55);
             y += 11;
             String state = SESSION.statusMessage();
             drawContext.drawTextWithShadow(client.textRenderer,
@@ -184,10 +181,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 client.player.sendMessage(Text.literal("Auto MineVN: Đã dừng"), false);
             }
             while (pickupToggle.wasPressed()) {
-                pickupEnabled = !pickupEnabled;
-                if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup(client);
+                AutoMineVNConfig.togglePickupEnabled();
+                if (!AutoMineVNConfig.pickupEnabled && pendingPickupPos != null) finishPendingPickup(client);
                 client.player.sendMessage(Text.literal("Thu nhặt vật phẩm: "
-                    + (pickupEnabled ? "BẬT" : "TẮT")), false);
+                    + (AutoMineVNConfig.pickupEnabled ? "BẬT" : "TẮT")), false);
             }
 
             if (failureCooldownTicks > 0) failureCooldownTicks--;
@@ -257,10 +254,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
     }
 
     private static void togglePickup(MinecraftClient client) {
-        pickupEnabled = !pickupEnabled;
-        if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup(client);
+        AutoMineVNConfig.pickupEnabled = !AutoMineVNConfig.pickupEnabled;
+        if (!AutoMineVNConfig.pickupEnabled && pendingPickupPos != null) finishPendingPickup(client);
         if (client.player != null) client.player.sendMessage(Text.literal("Thu nhặt: "
-            + (pickupEnabled ? "BẬT" : "TẮT")), false);
+            + (AutoMineVNConfig.pickupEnabled ? "BẬT" : "TẮT")), false);
     }
 
     /** Called by the client-world mixin after an air cell becomes a real block. */
@@ -408,8 +405,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
         BlockPos newBlockTarget = newBlockTargets.peekFirst();
         // Detect the first solid block between the player and the current target.
         // At most two nearby blocks inside the selected area are cleared per target.
-        if (occlusionTarget == null && newBlockTarget == null
-                && obstructionBlocksCleared < MAX_ROUTE_OBSTRUCTION_BLOCKS) {
+        if (AutoMineVNConfig.clearRouteObstructions && occlusionTarget == null && newBlockTarget == null
+                && obstructionBlocksCleared < AutoMineVNConfig.maxRouteObstructionBlocks) {
             queuePathObstruction(client, sessionTarget);
         }
         boolean miningObstruction = occlusionTarget != null;
@@ -664,7 +661,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     }
 
     private static void beginPickupWait(BlockPos minedPos, boolean advancesSession) {
-        if (!pickupEnabled) {
+        if (!AutoMineVNConfig.pickupEnabled) {
             if (advancesSession) SESSION.markCurrentMined();
             return;
         }
@@ -680,7 +677,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     }
 
     private static void tickPickupWait(MinecraftClient client) {
-        if (!pickupEnabled || pendingPickupPos == null) {
+        if (!AutoMineVNConfig.pickupEnabled || pendingPickupPos == null) {
             finishPendingPickup(client);
             return;
         }
@@ -772,33 +769,56 @@ public final class AutoMineVNClient implements ClientModInitializer {
      */
     private static void queuePathObstruction(MinecraftClient client, BlockPos plannedTarget) {
         if (client == null || client.player == null || client.world == null
-                || plannedTarget == null || !AREA.contains(plannedTarget)) return;
+                || plannedTarget == null || !AREA.contains(plannedTarget)
+                || !AutoMineVNConfig.clearRouteObstructions) return;
 
         Vec3d eye = client.player.getEyePos();
-        Vec3d end = Vec3d.ofCenter(plannedTarget);
-        BlockHitResult hit = client.world.raycast(new net.minecraft.world.RaycastContext(
-            eye, end,
-            net.minecraft.world.RaycastContext.ShapeType.OUTLINE,
-            net.minecraft.world.RaycastContext.FluidHandling.NONE,
-            client.player));
-        if (hit.getType() != HitResult.Type.BLOCK
-                || hit.getBlockPos().equals(plannedTarget)) return;
+        Vec3d[] aimPoints = {
+            Vec3d.ofCenter(plannedTarget),
+            new Vec3d(plannedTarget.getX() + 0.5, plannedTarget.getY() + 0.5, plannedTarget.getZ() + 0.01),
+            new Vec3d(plannedTarget.getX() + 0.5, plannedTarget.getY() + 0.5, plannedTarget.getZ() + 0.99),
+            new Vec3d(plannedTarget.getX() + 0.01, plannedTarget.getY() + 0.5, plannedTarget.getZ() + 0.5),
+            new Vec3d(plannedTarget.getX() + 0.99, plannedTarget.getY() + 0.5, plannedTarget.getZ() + 0.5),
+            new Vec3d(plannedTarget.getX() + 0.5, plannedTarget.getY() + 0.99, plannedTarget.getZ() + 0.5),
+            new Vec3d(plannedTarget.getX() + 0.5, plannedTarget.getY() + 0.01, plannedTarget.getZ() + 0.5)
+        };
 
-        BlockPos obstruction = hit.getBlockPos();
+        BlockPos obstruction = null;
+        double nearestDistanceSquared = Double.MAX_VALUE;
         double maxReach = AutoMineVNConfig.effectiveReach(
             client.player.getBlockInteractionRange());
-        double distanceSquared = eye.squaredDistanceTo(Vec3d.ofCenter(obstruction));
-        if (!AREA.contains(obstruction)
-                || distanceSquared > MAX_OBSTRUCTION_DISTANCE * MAX_OBSTRUCTION_DISTANCE
-                || distanceSquared > maxReach * maxReach) return;
+        double maxDistanceSquared = AutoMineVNConfig.maxObstructionDistance
+            * AutoMineVNConfig.maxObstructionDistance;
 
-        BlockPos feet = client.player.getBlockPos();
-        if (obstruction.equals(feet) || obstruction.equals(feet.up())) return;
-        BlockState state = client.world.getBlockState(obstruction);
-        if (state.isAir() || !state.getFluidState().isEmpty()
-                || MiningSafetyScanner.inspectTarget(client.world, obstruction) != null) return;
+        // Check several faces, not just the center ray. This catches blocks
+        // that hide a usable side of the planned target from the current angle.
+        for (Vec3d point : aimPoints) {
+            BlockHitResult hit = client.world.raycast(new net.minecraft.world.RaycastContext(
+                eye, point,
+                net.minecraft.world.RaycastContext.ShapeType.OUTLINE,
+                net.minecraft.world.RaycastContext.FluidHandling.NONE,
+                client.player));
+            if (hit.getType() != HitResult.Type.BLOCK
+                    || hit.getBlockPos().equals(plannedTarget)) continue;
 
-        occlusionTarget = obstruction.toImmutable();
+            BlockPos candidate = hit.getBlockPos();
+            if (!AREA.contains(candidate)) continue;
+            double distanceSquared = eye.squaredDistanceTo(Vec3d.ofCenter(candidate));
+            if (distanceSquared > maxDistanceSquared || distanceSquared > maxReach * maxReach
+                    || distanceSquared >= nearestDistanceSquared) continue;
+
+            BlockPos feet = client.player.getBlockPos();
+            if (candidate.equals(feet) || candidate.equals(feet.up())) continue;
+            BlockState state = client.world.getBlockState(candidate);
+            if (state.isAir() || !state.getFluidState().isEmpty()
+                    || MiningSafetyScanner.inspectTarget(client.world, candidate) != null) continue;
+
+            obstruction = candidate.toImmutable();
+            nearestDistanceSquared = distanceSquared;
+        }
+
+        if (obstruction == null) return;
+        occlusionTarget = obstruction;
         occlusionPlanTarget = plannedTarget.toImmutable();
         resetBreaking(client);
     }
@@ -808,7 +828,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (pos != null && pos.equals(occlusionTarget)) {
             occlusionTarget = null;
             obstructionBlocksCleared = Math.min(
-                MAX_ROUTE_OBSTRUCTION_BLOCKS, obstructionBlocksCleared + 1);
+                AutoMineVNConfig.maxRouteObstructionBlocks, obstructionBlocksCleared + 1);
             resetBreaking(client);
         }
     }
