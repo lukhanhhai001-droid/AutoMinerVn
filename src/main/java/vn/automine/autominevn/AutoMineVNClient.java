@@ -655,6 +655,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 for (int dz = -radius; dz <= radius; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
                     BlockPos stand = origin.add(dx, 0, dz);
+                    if (stand.equals(origin)) {
+                        double centerDx = stand.getX() + 0.5 - client.player.getX();
+                        double centerDz = stand.getZ() + 0.5 - client.player.getZ();
+                        if (centerDx * centerDx + centerDz * centerDz > 0.0100) continue;
+                    }
                     if (stand.getX() - 1 < AREA.minX() || stand.getX() + 1 > AREA.maxX()
                             || stand.getZ() - 1 < AREA.minZ() || stand.getZ() + 1 > AREA.maxZ()
                             || stand.getY() - 1 < AREA.minY() || stand.getY() - 1 > AREA.maxY()
