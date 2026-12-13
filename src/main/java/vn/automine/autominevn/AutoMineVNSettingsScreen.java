@@ -4,7 +4,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
-/** In-game settings for route timing and safe mining distances. */
+/** In-game settings with visible labels and persistent values. */
 public final class AutoMineVNSettingsScreen extends Screen {
     private final Screen parent;
 
@@ -16,32 +16,51 @@ public final class AutoMineVNSettingsScreen extends Screen {
     @Override
     protected void init() {
         int center = this.width / 2;
-        int width = Math.min(190, this.width - 24);
-        int x = center - width / 2;
+        int rowWidth = Math.min(300, this.width - 20);
+        int left = center - rowWidth / 2;
+        int y = this.height / 2 - 76;
 
-        addSettingButtons(center, this.height / 2 - 44,
+        addSettingRow(left, y, rowWidth, "Thời gian vẽ lại lộ trình",
+            AutoMineVNConfig.routeReplanSeconds + " giây",
             () -> AutoMineVNConfig.changeRouteReplanSeconds(-5),
             () -> AutoMineVNConfig.changeRouteReplanSeconds(5));
-        addSettingButtons(center, this.height / 2 + 1,
+        addSettingRow(left, y + 42, rowWidth, "Khoảng cách đứng để đào",
+            AutoMineVNConfig.miningDistance + " block",
             () -> AutoMineVNConfig.changeMiningDistance(-1),
             () -> AutoMineVNConfig.changeMiningDistance(1));
-        addSettingButtons(center, this.height / 2 + 46,
+        addSettingRow(left, y + 84, rowWidth, "Tầm đào tối đa",
+            AutoMineVNConfig.maxMiningReach + " block",
             () -> AutoMineVNConfig.changeMiningReach(-1),
             () -> AutoMineVNConfig.changeMiningReach(1));
 
+        this.addDrawableChild(ButtonWidget.builder(
+            Text.literal("Kiểu xuống tầng: " + AutoMineVNConfig.descentModeLabel()),
+            b -> {
+                AutoMineVNConfig.toggleDescentMode();
+                this.clearAndInit();
+            }).dimensions(left, y + 126, rowWidth, 22).build());
+
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Quay lại"), b -> this.close())
-            .dimensions(x, this.height / 2 + 82, width, 20).build());
+            .dimensions(left, y + 158, rowWidth, 20).build());
     }
 
-    private void addSettingButtons(int center, int y, Runnable decrease, Runnable increase) {
+    private void addSettingRow(int left, int y, int rowWidth, String label, String value,
+                               Runnable decrease, Runnable increase) {
+        int sideWidth = 30;
+        int gap = 4;
+        int valueWidth = rowWidth - sideWidth * 2 - gap * 2;
         this.addDrawableChild(ButtonWidget.builder(Text.literal("-"), b -> {
             decrease.run();
             this.clearAndInit();
-        }).dimensions(center - 75, y, 32, 20).build());
+        }).dimensions(left, y, sideWidth, 22).build());
+
+        this.addDrawableChild(ButtonWidget.builder(Text.literal(label + ": " + value), b -> {})
+            .dimensions(left + sideWidth + gap, y, valueWidth, 22).build());
+
         this.addDrawableChild(ButtonWidget.builder(Text.literal("+"), b -> {
             increase.run();
             this.clearAndInit();
-        }).dimensions(center + 43, y, 32, 20).build());
+        }).dimensions(left + sideWidth * 2 + gap * 2 + valueWidth, y, sideWidth, 22).build());
     }
 
     @Override
@@ -53,25 +72,11 @@ public final class AutoMineVNSettingsScreen extends Screen {
     public void render(net.minecraft.client.gui.DrawContext context, int mouseX,
                        int mouseY, float delta) {
         context.fill(0, 0, this.width, this.height, 0x99000000);
-        int center = this.width / 2;
         context.drawCenteredTextWithShadow(this.textRenderer, this.title,
-            center, this.height / 2 - 94, 0x55FFFF);
-
-        int routeY = this.height / 2 - 62;
-        int distanceY = this.height / 2 - 17;
-        int reachY = this.height / 2 + 28;
+            this.width / 2, this.height / 2 - 112, 0x55FFFF);
         context.drawCenteredTextWithShadow(this.textRenderer,
-            Text.literal("Thời gian vẽ lại lộ trình: " + AutoMineVNConfig.routeReplanSeconds + " giây"),
-            center, routeY, 0xFFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer,
-            Text.literal("Khoảng cách đứng để đào: " + AutoMineVNConfig.miningDistance + " ô"),
-            center, distanceY, 0xFFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer,
-            Text.literal("Tầm đào tối đa: " + AutoMineVNConfig.maxMiningReach + " ô"),
-            center, reachY, 0xFFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer,
-            Text.literal("Không vượt tầm tương tác vanilla / máy chủ"),
-            center, this.height / 2 + 68, 0xAAAAAA);
+            Text.literal("Chọn - / + để điều chỉnh; bấm kiểu xuống tầng để đổi chế độ."),
+            this.width / 2, this.height / 2 + 96, 0xFFFFFF);
         super.render(context, mouseX, mouseY, delta);
     }
 
