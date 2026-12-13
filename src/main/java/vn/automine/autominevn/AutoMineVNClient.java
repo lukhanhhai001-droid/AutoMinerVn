@@ -415,59 +415,34 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
 
         if (blockHit == null) {
-            // Aim at the target's near face, then verify the exact block with
-            // the normal vanilla interaction ray. No other block is mined.
-            BlockPos playerBlock = client.player.getBlockPos();
-            double aimX = target.getX() + 0.5;
-            double aimZ = target.getZ() + 0.5;
-            if (playerBlock.getX() < target.getX()) {
-                aimX = target.getX() + 0.02;
-            } else if (playerBlock.getX() > target.getX()) {
-                aimX = target.getX() + 0.98;
-            } else if (playerBlock.getZ() < target.getZ()) {
-                aimZ = target.getZ() + 0.02;
-            } else if (playerBlock.getZ() > target.getZ()) {
-                aimZ = target.getZ() + 0.98;
-            }
-            boolean standingAboveTarget = target.equals(feetBlock.down());
-            Vec3d aimPoint = new Vec3d(
-                aimX,
-                standingAboveTarget ? target.getY() + 0.98 : target.getY() + 0.50,
-                aimZ
-            );
-
+            // Face the exact center of the selected block. Keep turning in
+            // place until the vanilla ray confirms this exact target; never
+            // abandon the adjacent standing tile just because the first ray misses.
+            Vec3d aimPoint = Vec3d.ofCenter(target);
             Vec3d delta = aimPoint.subtract(client.player.getEyePos());
             double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
-            float yaw = (float)(MathHelper.atan2(delta.z, delta.x)
+            float desiredYaw = (float)(MathHelper.atan2(delta.z, delta.x)
                 * (180.0 / Math.PI)) - 90.0F;
-            float pitch = (float)(-(MathHelper.atan2(delta.y, horizontal)
+            float desiredPitch = (float)(-(MathHelper.atan2(delta.y, horizontal)
                 * (180.0 / Math.PI)));
-            float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
-            float pitchDelta = MathHelper.wrapDegrees(pitch - client.player.getPitch());
-            client.player.setYaw(client.player.getYaw()
-                + MathHelper.clamp(yawDelta, -28.0F, 28.0F));
-            client.player.setPitch(client.player.getPitch()
-                + MathHelper.clamp(pitchDelta, -20.0F, 20.0F));
+            float yawDelta = MathHelper.wrapDegrees(desiredYaw - client.player.getYaw());
+            float pitchDelta = MathHelper.wrapDegrees(desiredPitch - client.player.getPitch());
 
-            // Let the camera settle before testing the ray again.
-            if (Math.abs(yawDelta) > 1.5F || Math.abs(pitchDelta) > 1.5F) {
-                resetBreaking(client);
-                return;
-            }
+            // Smooth, visible camera turn; pitch and yaw both converge without
+            // resetting movement or issuing another approach command.
+            client.player.setYaw(client.player.getYaw()
+                + MathHelper.clamp(yawDelta, -18.0F, 18.0F));
+            client.player.setPitch(client.player.getPitch()
+                + MathHelper.clamp(pitchDelta, -14.0F, 14.0F));
 
             HitResult aimedHit = client.player.raycast(reach, 1.0F, false);
             if (aimedHit instanceof BlockHitResult aimedBlockHit
                     && aimedBlockHit.getBlockPos().equals(target)) {
                 blockHit = aimedBlockHit;
             } else {
+                // Continue aiming on the next tick. Do not walk away from the
+                // adjacent tile or mine a different block.
                 resetBreaking(client);
-                MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
-                if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
-                        || movement == MiningMovementController.Result.BLOCKED) {
-                    MOVEMENT.stop(client);
-                    registerFailure("Chưa tìm được vị trí an toàn nhìn thấy đúng block mục tiêu",
-                        !miningObstruction && !miningNewBlock);
-                }
                 return;
             }
         }
