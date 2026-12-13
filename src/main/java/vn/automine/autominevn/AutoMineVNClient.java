@@ -403,25 +403,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
         Vec3d center = new Vec3d(
             aimX, standingAboveTarget ? target.getY() + 0.98 : target.getY() + 0.50, aimZ
         );
-        boolean standingNextToTarget =
-            Math.abs(client.player.getBlockPos().getX() - target.getX())
-                + Math.abs(client.player.getBlockPos().getZ() - target.getZ()) == 1
-            && feetBlock.getY() == target.getY();
-        if (!standingNextToTarget && !standingAboveTarget) {
-            resetBreaking(client);
-            MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
-            if (movement == MiningMovementController.Result.MOVING) return;
-            if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
-                    || movement == MiningMovementController.Result.BLOCKED) {
-                MOVEMENT.stop(client);
-                registerFailure("Chưa tìm được đường đi an toàn tới block; sẽ tự tìm lại",
-                    !miningObstruction && !miningNewBlock);
-            }
-            return;
-        } else {
-            MOVEMENT.stop(client);
-            MOVEMENT.clear();
-        }
+        // First test whether the target is already visible from the player's
+        // current position. Requiring an exact same-height adjacent tile here
+        // caused valid nearby/newly-placed blocks to remain selected forever.
+        // If the vanilla ray can reach the block, mine it from that face;
+        // otherwise use the existing safe movement planner to approach it.
 
         Vec3d delta = center.subtract(client.player.getEyePos());
         double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
@@ -445,9 +431,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
         double reach = client.player.getBlockInteractionRange();
         HitResult hit = client.player.raycast(reach, 1.0F, false);
         if (!(hit instanceof BlockHitResult blockHit)) {
-            // Keep correcting the view on the next tick instead of marking a
-            // valid adjacent target as failed after a single edge-grazing ray.
             resetBreaking(client);
+            MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+            if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
+                    || movement == MiningMovementController.Result.BLOCKED) {
+                MOVEMENT.stop(client);
+                registerFailure("Chưa tìm được đường đi an toàn tới block; sẽ tự tìm lại",
+                    !miningObstruction && !miningNewBlock);
+            }
             return;
         }
         if (!blockHit.getBlockPos().equals(target)) {
@@ -459,12 +450,29 @@ public final class AutoMineVNClient implements ClientModInitializer {
             if (AREA.contains(blocker)
                     && !blockerState.isAir()
                     && !blocker.equals(target)) {
+                // Any in-area block actually hit by the vanilla ray becomes
+                // the immediate target, including blocks placed after start.
                 occlusionTarget = blocker;
+                resetBreaking(client);
+                return;
             }
             resetBreaking(client);
+            // An out-of-area block must never be mined, but it may hide the
+            // target from this position. Reposition using the safe route.
+            MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+            if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
+                    || movement == MiningMovementController.Result.BLOCKED) {
+                MOVEMENT.stop(client);
+                registerFailure("Đường nhìn bị cản ngoài vùng; đang tìm vị trí tiếp cận an toàn",
+                    !miningObstruction && !miningNewBlock);
+            }
             return;
         }
 
+        // We have a direct vanilla hit on the selected target: stop any
+        // approach movement and begin normal server-validated mining.
+        MOVEMENT.stop(client);
+        MOVEMENT.clear();
         Direction side = blockHit.getSide();
         if (!target.equals(breakingPos)) {
             resetBreaking(client);
