@@ -10,7 +10,6 @@
 | H | Chọn góc B2 tại vị trí người chơi |
 | J | Chạy / Tạm dừng thủ công |
 | K | Dừng phiên đào |
-| P | Bật / Tắt chờ nhặt vật phẩm |
 
 Mở **Mods → Auto MineVN → Configure** để dùng menu. Cần cài Mod Menu tương thích nếu muốn mở cấu hình từ danh sách Mods.
 
@@ -37,7 +36,7 @@ Mở **Mods → Auto MineVN → Configure** để dùng menu. Cần cài Mod Men
 
 - Đường đi là lập kế hoạch dựa trên dữ liệu thế giới client; máy chủ có thể từ chối hoặc hiệu chỉnh chuyển động.
 - Kiểm tra ô đứng chưa thay thế mô phỏng va chạm toàn thân cho mọi hình dạng block tùy biến.
-- Tự động nhặt vật phẩm hiện chỉ theo dõi item rơi gần block vừa đào.
+- Không tự di chuyển để nhặt vật phẩm; item rơi được để lại tại chỗ để ưu tiên đào liên tục.
 - Cần kiểm thử thực tế trong game và trên máy chủ mục tiêu; CI build thành công không thay thế cho kiểm thử gameplay.
 
 ## Tương thích

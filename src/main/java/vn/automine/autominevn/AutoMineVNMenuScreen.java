@@ -11,17 +11,15 @@ public final class AutoMineVNMenuScreen extends Screen {
     private final Runnable selectB2;
     private final Runnable runPause;
     private final Runnable stop;
-    private final Runnable pickup;
 
     public AutoMineVNMenuScreen(Screen parent, Runnable selectB1, Runnable selectB2,
-                                Runnable runPause, Runnable stop, Runnable pickup) {
+                                Runnable runPause, Runnable stop) {
         super(Text.literal("Auto MineVN"));
         this.parent = parent;
         this.selectB1 = selectB1;
         this.selectB2 = selectB2;
         this.runPause = runPause;
         this.stop = stop;
-        this.pickup = pickup;
     }
 
     @Override
@@ -38,10 +36,8 @@ public final class AutoMineVNMenuScreen extends Screen {
             .dimensions(x, top + 50, width, 20).build());
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Dừng"), b -> { stop.run(); this.close(); })
             .dimensions(x, top + 75, width, 20).build());
-        this.addDrawableChild(ButtonWidget.builder(Text.literal("Bật / Tắt nhặt đồ"), b -> { pickup.run(); this.close(); })
-            .dimensions(x, top + 100, width, 20).build());
         this.addDrawableChild(ButtonWidget.builder(Text.literal("Quay lại"), b -> this.close())
-            .dimensions(x, top + 125, width, 20).build());
+            .dimensions(x, top + 100, width, 20).build());
     }
 
     @Override

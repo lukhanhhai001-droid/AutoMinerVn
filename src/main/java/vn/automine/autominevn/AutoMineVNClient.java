@@ -7,8 +7,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.BlockState;
 import net.minecraft.item.BlockItem;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.util.math.Box;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
 import net.minecraft.util.ActionResult;
@@ -35,13 +33,9 @@ import java.util.Set;
 public final class AutoMineVNClient implements ClientModInitializer {
     private static final AreaSelection AREA = new AreaSelection();
     private static final MiningSession SESSION = new MiningSession();
-    private static boolean pickupEnabled = true;
     private static int hudTicker;
     private static int waitForServerTicks;
     private static int failureCooldownTicks;
-    private static BlockPos pendingPickupPos;
-    private static int pickupWaitTicks;
-    private static final int PICKUP_WAIT_LIMIT_TICKS = 200;
     private static boolean startedBreaking;
     private static final MiningMovementController MOVEMENT = new MiningMovementController();
     private static BlockPos breakingPos;
@@ -50,11 +44,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
     // Newly placed blocks inside the selected cuboid are queued ahead of the normal plan.
     private static final ArrayDeque<BlockPos> newBlockTargets = new ArrayDeque<>();
     private static final Set<BlockPos> queuedNewBlocks = new HashSet<>();
-    private static boolean pendingPickupAdvancesSession;
-    private record PickupTask(BlockPos pos, boolean advancesSession) {
-        private PickupTask { pos = pos.toImmutable(); }
-    }
-    private static final ArrayDeque<PickupTask> deferredPickupTasks = new ArrayDeque<>();
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
     private static BlockPos pendingFloorPos;
     private static int floorConfirmTicks;
@@ -72,8 +61,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
             new KeyBinding("key.autominevn.run_pause", GLFW.GLFW_KEY_J, category));
         KeyBinding stop = KeyBindingHelper.registerKeyBinding(
             new KeyBinding("key.autominevn.stop", GLFW.GLFW_KEY_K, category));
-        KeyBinding pickupToggle = KeyBindingHelper.registerKeyBinding(
-            new KeyBinding("key.autominevn.pickup_toggle", GLFW.GLFW_KEY_P, category));
 
         HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
             MinecraftClient client = MinecraftClient.getInstance();
@@ -91,10 +78,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
             drawContext.drawTextWithShadow(client.textRenderer,
                 Text.literal("B2: " + (AREA.second() == null ? "Chưa chọn" : formatPos(AREA.second()))),
                 x, y, 0xFFFFFF);
-            y += 11;
-            drawContext.drawTextWithShadow(client.textRenderer,
-                Text.literal("Nhặt vật phẩm: " + (pickupEnabled ? "BẬT" : "TẮT")),
-                x, y, pickupEnabled ? 0x55FF55 : 0xFFAA55);
             y += 11;
             String state = SESSION.statusMessage();
             drawContext.drawTextWithShadow(client.textRenderer,
@@ -118,7 +101,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 x, y, 0xDDDDDD);
             y += 11;
             drawContext.drawTextWithShadow(client.textRenderer,
-                Text.literal("J: Chạy/Tạm dừng thủ công   K: Dừng   P: Nhặt"),
+                Text.literal("J: Chạy/Tạm dừng thủ công   K: Dừng"),
                 x, y, 0xAAAAAA);
         });
 
@@ -126,7 +109,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             if (client.player == null || client.world == null) return;
             while (selectB1.wasPressed()) {
                 resetBreaking(client);
-                clearPendingPickup();
+                clearMiningTransientState();
                 if (SESSION.state() == MiningSession.State.RUNNING
                         || SESSION.state() == MiningSession.State.PAUSED) SESSION.stop();
                 AREA.setFirst(client.player.getBlockPos());
@@ -135,7 +118,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             while (selectB2.wasPressed()) {
                 resetBreaking(client);
-                clearPendingPickup();
+                clearMiningTransientState();
                 if (SESSION.state() == MiningSession.State.RUNNING
                         || SESSION.state() == MiningSession.State.PAUSED) SESSION.stop();
                 AREA.setSecond(client.player.getBlockPos());
@@ -153,7 +136,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                         || SESSION.state() == MiningSession.State.COMPLETED
                         || SESSION.state() == MiningSession.State.ERROR) {
                     resetBreaking(client);
-                    clearPendingPickup();
+                    clearMiningTransientState();
                     failureCooldownTicks = 0;
                     SESSION.start(AREA);
                     client.player.sendMessage(Text.literal("Auto MineVN: "
@@ -167,27 +150,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             while (stop.wasPressed()) {
                 resetBreaking(client);
-                clearPendingPickup();
+                clearMiningTransientState();
                 SESSION.stop();
                 client.player.sendMessage(Text.literal("Auto MineVN: Đã dừng"), false);
             }
-            while (pickupToggle.wasPressed()) {
-                pickupEnabled = !pickupEnabled;
-                if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup(client);
-                client.player.sendMessage(Text.literal("Thu nhặt vật phẩm: "
-                    + (pickupEnabled ? "BẬT" : "TẮT")), false);
-            }
-
             if (failureCooldownTicks > 0) failureCooldownTicks--;
             if (SESSION.state() == MiningSession.State.RUNNING) {
                 // Keep mining the next planned/priority target immediately.
-                // Drop collection is deferred until the selected area is done,
-                // so pickup travel never interrupts continuous target discovery.
                 tickMining(client);
-            } else if (SESSION.state() == MiningSession.State.COMPLETED
-                    && pendingPickupPos != null) {
-                // Once all targets are mined, collect the pending drops in order.
-                tickPickupWait(client);
             }
             if (++hudTicker >= 10) {
                 hudTicker = 0;
@@ -209,15 +179,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
             () -> selectCorner(client, true),
             () -> selectCorner(client, false),
             () -> toggleMining(client),
-            () -> stopMining(client),
-            () -> togglePickup(client)
+            () -> stopMining(client)
         );
     }
 
     private static void selectCorner(MinecraftClient client, boolean first) {
         if (client.player == null) return;
         resetBreaking(client);
-        clearPendingPickup();
+        clearMiningTransientState();
         if (SESSION.state() == MiningSession.State.RUNNING || SESSION.state() == MiningSession.State.PAUSED) SESSION.stop();
         if (first) AREA.setFirst(client.player.getBlockPos()); else AREA.setSecond(client.player.getBlockPos());
         client.player.sendMessage(Text.literal("Auto MineVN: Đã chọn " + (first ? "B1" : "B2")
@@ -233,7 +202,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 || SESSION.state() == MiningSession.State.COMPLETED
                 || SESSION.state() == MiningSession.State.ERROR) {
             resetBreaking(client);
-            clearPendingPickup();
+            clearMiningTransientState();
             failureCooldownTicks = 0;
             SESSION.start(AREA);
         } else {
@@ -244,15 +213,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     private static void stopMining(MinecraftClient client) {
         resetBreaking(client);
-        clearPendingPickup();
+        clearMiningTransientState();
         SESSION.stop();
-    }
-
-    private static void togglePickup(MinecraftClient client) {
-        pickupEnabled = !pickupEnabled;
-        if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup(client);
-        if (client.player != null) client.player.sendMessage(Text.literal("Thu nhặt: "
-            + (pickupEnabled ? "BẬT" : "TẮT")), false);
     }
 
     /** Called by the client-world mixin after an air cell becomes a real block. */
@@ -330,10 +292,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             if (miningNewBlock) {
                 finishNewBlockTarget(target);
-                beginPickupWait(target, false);
                 return;
             }
-            beginPickupWait(target, true);
+            if (!miningObstruction) SESSION.markCurrentMined();
             return;
         }
 
@@ -499,10 +460,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 }
                 if (miningNewBlock) {
                     finishNewBlockTarget(target);
-                    beginPickupWait(target, false);
-                    return;
+                        return;
                 }
-                beginPickupWait(target, true);
+                if (!miningObstruction) SESSION.markCurrentMined();
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
                 resetBreaking(client);
                 registerFailure("Chưa nhận xác nhận block từ máy chủ",
@@ -582,88 +542,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
         return false;
     }
 
-    private static void beginPickupWait(BlockPos minedPos, boolean advancesSession) {
-        if (!pickupEnabled) {
-            if (advancesSession) SESSION.markCurrentMined();
-            return;
-        }
-        // Preserve an earlier drop task when a newly placed priority block
-        // interrupts its pickup wait.
-        if (pendingPickupPos != null) {
-            deferredPickupTasks.addLast(
-                new PickupTask(pendingPickupPos, pendingPickupAdvancesSession));
-        }
-        pendingPickupPos = minedPos.toImmutable();
-        pendingPickupAdvancesSession = advancesSession;
-        pickupWaitTicks = 0;
-    }
-
-    private static void tickPickupWait(MinecraftClient client) {
-        if (!pickupEnabled || pendingPickupPos == null) {
-            finishPendingPickup(client);
-            return;
-        }
-        Box searchBox = new Box(pendingPickupPos).expand(2.5);
-        boolean dropsRemain = !client.world.getEntitiesByClass(
-            ItemEntity.class, searchBox, item -> item.isAlive() && !item.getStack().isEmpty()
-        ).isEmpty();
-        pickupWaitTicks++;
-        if (dropsRemain) {
-            // Approach the drop using the same conservative, same-height route
-            // planner. The controller keeps movement inside the selected area.
-            MiningMovementController.Result pickupMove =
-                MOVEMENT.tick(client, AREA, pendingPickupPos);
-            if (pickupMove == MiningMovementController.Result.BLOCKED
-                    || pickupMove == MiningMovementController.Result.NO_SAFE_ROUTE) {
-                MOVEMENT.stop(client);
-            }
-        } else {
-            MOVEMENT.stop(client);
-            MOVEMENT.clear();
-            finishPendingPickup(client);
-            return;
-        }
-        if (pickupWaitTicks >= PICKUP_WAIT_LIMIT_TICKS) {
-            MOVEMENT.stop(client);
-            MOVEMENT.clear();
-            finishPendingPickup(client);
-        }
-    }
-
-    private static void finishPendingPickup(MinecraftClient client) {
-        if (pendingPickupPos == null) return;
-        BlockPos finishedPos = pendingPickupPos;
-        boolean advancesSession = pendingPickupAdvancesSession;
-        pendingPickupPos = null;
-        pendingPickupAdvancesSession = false;
-        pickupWaitTicks = 0;
-        // A block can be placed back into the cell while its drops are being
-        // collected. Never advance the plan unless that exact planned cell is
-        // still air at confirmation time.
-        if (advancesSession && SESSION.state() == MiningSession.State.RUNNING
-                && finishedPos.equals(SESSION.currentTarget())) {
-            if (client != null && client.world != null
-                    && client.world.getBlockState(finishedPos).isAir()) {
-                SESSION.markCurrentMined();
-            } else if (client != null && client.world != null) {
-                onBlockAppeared(finishedPos);
-            }
-        }
-        if (!deferredPickupTasks.isEmpty()) {
-            PickupTask next = deferredPickupTasks.removeFirst();
-            pendingPickupPos = next.pos();
-            pendingPickupAdvancesSession = next.advancesSession();
-        }
-    }
-
-    private static void clearPendingPickup() {
+    private static void clearMiningTransientState() {
         occlusionTarget = null;
         newBlockTargets.clear();
         queuedNewBlocks.clear();
-        pendingPickupPos = null;
-        pendingPickupAdvancesSession = false;
-        deferredPickupTasks.clear();
-        pickupWaitTicks = 0;
         pendingFloorPos = null;
         floorConfirmTicks = 0;
         floorPlacementCooldown = 0;
