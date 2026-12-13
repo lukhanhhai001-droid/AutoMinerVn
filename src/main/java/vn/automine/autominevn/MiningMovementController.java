@@ -192,7 +192,8 @@ public final class MiningMovementController {
     private static boolean isAdjacentStandingTile(BlockPos feet, BlockPos target) {
         int dx = Math.abs(feet.getX() - target.getX());
         int dz = Math.abs(feet.getZ() - target.getZ());
-        return feet.getY() == target.getY() && dx + dz == 1;
+        // Player feet occupy the block space one level above the mined block.
+        return feet.getY() == target.getY() + 1 && dx + dz == 1;
     }
 
     public void stop(MinecraftClient client) {
