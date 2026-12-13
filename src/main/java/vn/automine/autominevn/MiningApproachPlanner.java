@@ -17,12 +17,12 @@ import java.util.Optional;
  * The player walks to that adjacent tile before mining with vanilla reach.
  */
 public final class MiningApproachPlanner {
-    private static final int HORIZONTAL_SEARCH_RADIUS = 2;
+    private static final int HORIZONTAL_SEARCH_RADIUS = 1;
     private static final int MIN_HORIZONTAL_MANHATTAN = 1;
-    private static final int MAX_HORIZONTAL_MANHATTAN = 2;
+    private static final int MAX_HORIZONTAL_MANHATTAN = 1;
     // Prefer standing directly on top of the target so it can be mined downward.
-    // If that tile is unsafe or unreachable, try nearby positions up to two
-    // horizontal blocks away, including uneven terrain and wall targets.
+    // If that tile is unsafe or unreachable, try a directly adjacent side tile
+    // only; never settle for a position two horizontal blocks away.
     private static final int[] FEET_Y_OFFSETS = {1, 0, -1};
 
     private MiningApproachPlanner() {}
@@ -65,7 +65,7 @@ public final class MiningApproachPlanner {
             }
         }
 
-        // Fallback: approach from a nearby side tile, up to two blocks away.
+        // Fallback: approach from a side tile exactly one horizontal block away.
         // Every candidate is checked for exact vanilla line of sight.
 
         for (int dy : FEET_Y_OFFSETS) {
