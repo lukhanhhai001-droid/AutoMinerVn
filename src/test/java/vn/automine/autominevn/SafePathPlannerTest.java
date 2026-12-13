@@ -76,6 +76,31 @@ class SafePathPlannerTest {
     }
 
     @Test
+    void approachRoutesUseCardinalStepsAndAllowOneBlockElevationChanges() {
+        BlockPos start = new BlockPos(0, 5, 0);
+        BlockPos goal = new BlockPos(2, 6, 0);
+
+        List<BlockPos> path = SafePathPlanner.findPathWithinBounds(
+            start, goal, -4, 6, -4, 4,
+            pos -> true,
+            (from, to) -> Math.abs(from.getY() - to.getY()) <= 1
+                && Math.abs(from.getX() - to.getX())
+                    + Math.abs(from.getZ() - to.getZ()) == 1
+        ).orElseThrow();
+
+        assertEquals(start, path.get(0));
+        assertEquals(goal, path.get(path.size() - 1));
+        for (int i = 1; i < path.size(); i++) {
+            BlockPos from = path.get(i - 1);
+            BlockPos to = path.get(i);
+            assertEquals(1, Math.abs(from.getX() - to.getX())
+                + Math.abs(from.getZ() - to.getZ()), "movement must be cardinal");
+            assertTrue(Math.abs(from.getY() - to.getY()) <= 1,
+                "height may change by at most one block per step");
+        }
+    }
+
+    @Test
     void sameStartAndGoalReturnsSinglePosition() {
         BlockPos point = new BlockPos(1, 5, 1);
         assertEquals(
