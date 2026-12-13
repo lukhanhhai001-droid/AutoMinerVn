@@ -25,10 +25,14 @@ public final class SafePathPlanner {
     public static final int MAX_VISITED_NODES = 50_000;
 
     // Fixed order makes routes deterministic between runs.
+    // Each edge moves exactly one cardinal horizontal block. For each
+    // direction, allow level travel, a one-block rise, or a one-block drop.
+    // Diagonal edges are deliberately excluded because RouteFollower and
+    // vanilla walking both require cardinal waypoints.
     private static final int[][] DIRECTIONS = {
         {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0},
-        {1, 0, 1}, {-1, 0, 1}, {0, 1, 1}, {0, -1, 1},
-        {1, 0, -1}, {-1, 0, -1}, {0, 1, -1}, {0, -1, -1}
+        {1, 0, 1}, {1, 0, -1}, {-1, 0, 1}, {-1, 0, -1},
+        {0, 1, 1}, {0, 1, -1}, {0, -1, 1}, {0, -1, -1}
     };
 
     private SafePathPlanner() {}
