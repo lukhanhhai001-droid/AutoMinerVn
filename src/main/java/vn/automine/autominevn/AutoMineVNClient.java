@@ -342,6 +342,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             return;
         }
+        // Only place a temporary safety floor when the player is over a
+        // vertical gap of at least two blocks. Never place into the active
+        // under-feet mining target: that block must be mined to descend.
+        if (!target.equals(feetBlock.down()) && tickFloorPlacement(client)) {
+            resetBreaking(client);
+            return;
+        }
+
         if (target.equals(feetBlock)) {
             resetBreaking(client);
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
@@ -538,12 +546,13 @@ public final class AutoMineVNClient implements ClientModInitializer {
     }
 
     /**
-     * Places one ordinary block beneath the player only when both the target
-     * cell and clicked support cell are inside the selected cuboid. Mining
-     * remains paused until the world confirms the placed block.
+     * Places one ordinary block directly beneath the player only when there
+     * are at least two consecutive air blocks below. The placement is
+     * anchored to a solid side face, so it never attempts unsupported placement.
+     * The caller excludes the active block-under-feet mining target.
      */
     private static boolean tickFloorPlacement(MinecraftClient client) {
-        if (client.interactionManager == null || !client.player.isOnGround()) return false;
+        if (client.interactionManager == null || client.player == null) return false;
         if (floorPlacementCooldown > 0) {
             floorPlacementCooldown--;
             return true;
@@ -566,18 +575,43 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return true;
         }
 
-        BlockPos placePos = client.player.getBlockPos().down();
-        BlockPos supportPos = placePos.down();
-        if (!AREA.contains(placePos) || !AREA.contains(supportPos)) return false;
+        BlockPos feet = BlockPos.ofFloored(client.player.getX(),
+            client.player.getY() - 0.05, client.player.getZ());
+        BlockPos placePos = feet.down();
+        if (!AREA.contains(placePos)) return false;
+
+        // Count the open vertical gap below the placement cell. A single
+        // missing support block is not enough to trigger auto-placement.
+        int gapDepth = 0;
+        BlockPos scan = placePos;
+        while (gapDepth < 16 && client.world.getBlockState(scan).isAir()) {
+            gapDepth++;
+            scan = scan.down();
+        }
+        if (gapDepth < 2) return false;
 
         BlockState replaceState = client.world.getBlockState(placePos);
-        BlockState supportState = client.world.getBlockState(supportPos);
         if (!replaceState.isReplaceable() || !replaceState.getFluidState().isEmpty()
-                || client.world.getBlockEntity(placePos) != null
-                || !supportState.getFluidState().isEmpty()
-                || supportState.getCollisionShape(client.world, supportPos).isEmpty()) {
-            return false;
+                || client.world.getBlockEntity(placePos) != null) return false;
+
+        // Vanilla placement needs a real neighboring support face. Search
+        // horizontal neighbors at the placement height; do not place in midair.
+        Direction[] sides = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
+        BlockPos supportPos = null;
+        Direction clickedFace = null;
+        for (Direction side : sides) {
+            BlockPos candidate = placePos.offset(side);
+            if (!AREA.contains(candidate)) continue;
+            BlockState support = client.world.getBlockState(candidate);
+            if (support.getFluidState().isEmpty()
+                    && !support.getCollisionShape(client.world, candidate).isEmpty()
+                    && client.world.getBlockEntity(candidate) == null) {
+                supportPos = candidate;
+                clickedFace = side.getOpposite();
+                break;
+            }
         }
+        if (supportPos == null) return false;
 
         int slot = -1;
         for (int i = 0; i < 9; i++) {
@@ -595,8 +629,19 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         client.player.getInventory().setSelectedSlot(slot);
         Vec3d hitPos = new Vec3d(placePos.getX() + 0.5,
-            supportPos.getY() + 1.0, placePos.getZ() + 0.5);
-        BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, supportPos, false);
+            placePos.getY() + 0.5, placePos.getZ() + 0.5);
+        switch (clickedFace.getAxis()) {
+            case X -> hitPos = new Vec3d(
+                clickedFace == Direction.EAST ? supportPos.getX() + 1.0 : supportPos.getX(),
+                placePos.getY() + 0.5, placePos.getZ() + 0.5);
+            case Y -> hitPos = new Vec3d(placePos.getX() + 0.5,
+                clickedFace == Direction.UP ? supportPos.getY() + 1.0 : supportPos.getY(),
+                placePos.getZ() + 0.5);
+            case Z -> hitPos = new Vec3d(placePos.getX() + 0.5,
+                placePos.getY() + 0.5, clickedFace == Direction.SOUTH
+                    ? supportPos.getZ() + 1.0 : supportPos.getZ());
+        }
+        BlockHitResult hit = new BlockHitResult(hitPos, clickedFace, supportPos, false);
         ActionResult result = client.interactionManager.interactBlock(
             client.player, Hand.MAIN_HAND, hit);
         if (result.isAccepted()) {
