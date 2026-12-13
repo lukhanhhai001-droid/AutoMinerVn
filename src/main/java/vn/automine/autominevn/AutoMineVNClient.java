@@ -280,7 +280,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (!ensureSuitableTool(client, state)) {
             resetBreaking(client);
             registerFailure("Chưa có công cụ phù hợp còn đủ độ bền; sẽ tự thử lại",
-                !miningObstruction && !miningNewBlock);
+                !miningObstruction);
             return;
         }
 
@@ -453,7 +453,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                         queueUnderFeetFloorTarget(client, target);
                     }
                     registerFailure("Chưa tìm được vị trí an toàn nhìn thấy đúng block mục tiêu",
-                        !miningObstruction && !miningNewBlock);
+                        !miningObstruction);
                     if (movement == MiningMovementController.Result.BLOCKED) {
                         failureCooldownTicks = 5;
                     }
@@ -474,7 +474,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             waitForServerTicks = 0;
             if (!startedBreaking) {
                 registerFailure("Thao tác đào bị từ chối",
-                    !miningObstruction && !miningNewBlock);
+                    !miningObstruction);
                 resetBreaking(client);
             }
             return;
@@ -497,7 +497,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
                 resetBreaking(client);
                 registerFailure("Chưa nhận xác nhận block từ máy chủ",
-                    !miningObstruction && !miningNewBlock);
+                    !miningObstruction);
             }
         }
     }
