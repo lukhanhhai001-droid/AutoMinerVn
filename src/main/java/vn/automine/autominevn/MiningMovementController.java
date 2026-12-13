@@ -18,7 +18,10 @@ public final class MiningMovementController {
 
     private final RouteFollower follower = new RouteFollower();
     private BlockPos plannedTarget;
+    private BlockPos plannedStandPosition;
     private BlockPos lastConfirmedPosition;
+    // Final approach must settle close to the exact center of its standing block.
+    private static final double CENTER_TOLERANCE_SQUARED = 0.0100;
     private int ticksWithoutWaypointProgress;
     private double lastProgressX;
     private double lastProgressZ;
@@ -63,6 +66,7 @@ public final class MiningMovementController {
                 return Result.NO_SAFE_ROUTE;
             }
             plannedTarget = target.toImmutable();
+            plannedStandPosition = plan.get().standingPosition().toImmutable();
             lastConfirmedPosition = feet.toImmutable();
             ticksWithoutWaypointProgress = 0;
             lastProgressX = client.player.getX();
@@ -72,6 +76,21 @@ public final class MiningMovementController {
 
         BlockPos waypoint = follower.nextWaypoint();
         if (waypoint == null) {
+            // The route is complete, but do not accept an off-center arrival.
+            // Settle at the center of the planned standing block before mining.
+            if (plannedStandPosition == null || !feet.equals(plannedStandPosition)) {
+                stop(client);
+                clear();
+                return Result.BLOCKED;
+            }
+            double centerDx = plannedStandPosition.getX() + 0.5 - client.player.getX();
+            double centerDz = plannedStandPosition.getZ() + 0.5 - client.player.getZ();
+            if (centerDx * centerDx + centerDz * centerDz > CENTER_TOLERANCE_SQUARED) {
+                steer(client, plannedStandPosition, 25.0F);
+                client.options.sprintKey.setPressed(false);
+                client.options.jumpKey.setPressed(false);
+                return Result.MOVING;
+            }
             stop(client);
             clear();
             return Result.ARRIVED;
@@ -195,6 +214,7 @@ public final class MiningMovementController {
     public void clear() {
         follower.clear();
         plannedTarget = null;
+        plannedStandPosition = null;
         lastConfirmedPosition = null;
         ticksWithoutWaypointProgress = 0;
         lastProgressX = 0.0;
