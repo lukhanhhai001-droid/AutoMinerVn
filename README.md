@@ -17,14 +17,14 @@ Mở **Mods → Auto MineVN → Configure** (cần Mod Menu tương thích) đ�
 ## Cách hoạt động
 
 1. Chọn hai góc B1 và B2 để tạo vùng hình hộp. Mọi block mục tiêu đều phải nằm bên trong vùng này.
-2. Mod quét từng lớp từ trên xuống. Trong mỗi lớp, mod chọn ngẫu nhiên các block còn lại, ưu tiên các mục tiêu ở gần người chơi để hạn chế đi vòng xa.
-3. Khi lớp hiện tại đã được xử lý, mod chờ người chơi đứng vững trên lớp thấp hơn rồi đào cụm tối đa **3×3 block ngay dưới chân** để mở lối xuống. Cụm 3×3 được cắt theo ranh giới vùng B1–B2; không đào block nằm ngoài vùng.
-4. Sau khi mở lối, mod tiếp tục quét và đào ngẫu nhiên các block còn lại của lớp đó, rồi lặp lại cho đến hết vùng.
-5. Nếu block mục tiêu bị che trên đường ngắm, mod có thể kiểm tra nhiều mặt để tìm vật cản gần nhất. Vật cản chỉ được đào nếu nằm trong vùng B1–B2, trong tầm tương tác và theo giới hạn được đặt trong **Cài đặt**. Block mở đường không được tính vào tiến độ vùng đào.
-6. Mod chỉ bắt đầu đào mục tiêu khi tia ngắm vanilla xác nhận đúng block và block nằm trong tầm tương tác thực tế của người chơi/máy chủ.
-7. Mod chọn công cụ phù hợp trong 9 ô hotbar và giữ lại một phần độ bền dự phòng.
-8. Có thể bật/tắt nhặt vật phẩm. Tiến độ, tầng hiện tại và tọa độ mục tiêu được hiển thị trên HUD/action bar.
-9. Block mới xuất hiện trong vùng chọn có thể được ưu tiên xử lý trước mục tiêu đang đào.
+2. Mod quét từ lớp cao nhất xuống lớp thấp nhất. Mỗi lớp được quét toàn bộ trước khi chuyển xuống lớp kế tiếp.
+3. Trong cùng một lớp, mod luôn chọn block gần nhân vật nhất trước, sau đó tiếp tục với block gần nhất còn lại.
+4. Block nằm ngay dưới chân cũng được xử lý: mod có thể ngắm mặt trên của block và đào bằng thao tác thông thường. Khi đứng trên block mục tiêu, mod chỉ đào nếu tia ngắm vanilla xác nhận đúng block.
+5. Nếu có block mới xuất hiện trong vùng, mod quét lại lớp đó. Nếu block mới ở cao hơn lớp đang đào, mod tạm dừng mục tiêu cũ và ưu tiên lớp cao hơn trước; block ở lớp thấp hơn sẽ được xử lý khi tới lượt lớp đó.
+6. Nếu block mục tiêu bị che trên đường ngắm, mod có thể kiểm tra nhiều mặt để tìm vật cản gần nhất. Vật cản chỉ được đào nếu nằm trong vùng B1–B2, trong tầm tương tác và theo giới hạn được đặt trong **Cài đặt**. Block mở đường không được tính vào tiến độ vùng đào.
+7. Mod chỉ bắt đầu đào mục tiêu khi tia ngắm vanilla xác nhận đúng block và block nằm trong tầm tương tác thực tế của người chơi/máy chủ.
+8. Mod chọn công cụ phù hợp trong 9 ô hotbar và giữ lại một phần độ bền dự phòng.
+9. Có thể bật/tắt nhặt vật phẩm. Tiến độ, tầng hiện tại và tọa độ mục tiêu được hiển thị trên HUD/action bar.
 
 ## Cài đặt trong game
 
