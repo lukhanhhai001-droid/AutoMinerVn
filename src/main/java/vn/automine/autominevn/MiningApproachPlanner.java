@@ -1,25 +1,25 @@
 package vn.automine.autominevn;
 
+import net.minecraft.entity.Entity;
+import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Finds a safe standing tile from which the current target is within ordinary
- * interaction reach. Planning only: this class never moves the player.
+ * Finds a safe, reachable standing tile from which a vanilla ray can hit the
+ * exact target block. Planning only: this class never moves the player.
  */
 public final class MiningApproachPlanner {
-    // A player standing beside a block has feet one block ABOVE the target's
-    // block coordinate. Using Y=0 here selected an occupied/unsupported tile
-    // in ordinary terrain, so the planner often returned no route at all.
-    private static final BlockPos[] STANDING_OFFSETS = {
-        new BlockPos(1, 1, 0), new BlockPos(-1, 1, 0),
-        new BlockPos(0, 1, 1), new BlockPos(0, 1, -1)
-    };
+    private static final int HORIZONTAL_SEARCH_RADIUS = 3;
+    private static final int MAX_HORIZONTAL_MANHATTAN = 4;
+    private static final int[] FEET_Y_OFFSETS = {-1, 0, 1};
 
     private MiningApproachPlanner() {}
 
@@ -30,18 +30,14 @@ public final class MiningApproachPlanner {
         }
     }
 
-    /**
-     * Considers cardinal standing positions beside the target with feet one
-     * block above the target coordinate, as in normal Minecraft walking.
-     * Every candidate and route edge is checked against the live world.
-     */
     public static Optional<Plan> findPlan(
             World world,
             AreaSelection area,
             BlockPos currentFeet,
             BlockPos target,
             Vec3d currentEyePosition,
-            double interactionReach) {
+            double interactionReach,
+            Entity raycastEntity) {
         if (world == null || area == null || !area.isComplete()
                 || currentFeet == null || target == null || currentEyePosition == null
                 || !Double.isFinite(interactionReach) || interactionReach <= 0
@@ -49,24 +45,39 @@ public final class MiningApproachPlanner {
             return Optional.empty();
         }
 
-        // Keep a small margin so minor differences in eye height and server-side
-        // position correction do not leave the player just outside reach.
-        double safeReach = Math.max(0.1, interactionReach - 0.35);
+        // Keep a small margin for server position correction and eye-height
+        // differences. A candidate is valid only if the target is actually
+        // visible from that exact standing position.
+        double safeReach = Math.max(0.1, interactionReach - 0.30);
         double reachSquared = safeReach * safeReach;
         Vec3d targetCenter = Vec3d.ofCenter(target);
-        // Check the geometrically closest side first. The previous implementation
-        // ran A* for all four sides on every target, even after finding a good route.
-        // Early exit avoids up to three unnecessary searches per block.
-        List<BlockPos> candidates = java.util.Arrays.stream(STANDING_OFFSETS)
-            .map(target::add)
-            .filter(feet -> !feet.equals(currentFeet))
-            .filter(feet -> MiningSafetyScanner.isSafeWalkingPosition(world, feet))
-            .filter(feet -> eyePositionAt(feet).squaredDistanceTo(targetCenter) <= reachSquared)
-            .sorted(Comparator.comparingInt(feet ->
-                Math.abs(feet.getX() - currentFeet.getX())
-                + Math.abs(feet.getY() - currentFeet.getY())
-                + Math.abs(feet.getZ() - currentFeet.getZ())))
-            .toList();
+        List<BlockPos> candidates = new ArrayList<>();
+
+        for (int dy : FEET_Y_OFFSETS) {
+            for (int dx = -HORIZONTAL_SEARCH_RADIUS; dx <= HORIZONTAL_SEARCH_RADIUS; dx++) {
+                for (int dz = -HORIZONTAL_SEARCH_RADIUS; dz <= HORIZONTAL_SEARCH_RADIUS; dz++) {
+                    int horizontalDistance = Math.abs(dx) + Math.abs(dz);
+                    if (horizontalDistance == 0
+                            || horizontalDistance > MAX_HORIZONTAL_MANHATTAN) continue;
+
+                    BlockPos feet = target.add(dx, dy, dz);
+                    if (!MiningSafetyScanner.isSafeWalkingPosition(world, feet)) continue;
+
+                    Vec3d eye = eyePositionAt(feet);
+                    if (eye.squaredDistanceTo(targetCenter) > reachSquared) continue;
+                    if (!hasExactLineOfSight(world, raycastEntity, eye, target)) continue;
+                    candidates.add(feet);
+                }
+            }
+        }
+
+        // Prefer the closest reachable approach, then the one requiring the
+        // least vertical adjustment. Route planning is attempted in that order.
+        candidates.sort(Comparator
+            .comparingInt((BlockPos feet) -> manhattan(currentFeet, feet))
+            .thenComparingInt(feet -> Math.abs(feet.getY() - currentFeet.getY()))
+            .thenComparingInt(feet -> manhattan(feet, target)));
+
         for (BlockPos feet : candidates) {
             Optional<List<BlockPos>> route =
                 MiningSafetyScanner.findSafePathFromAnywhere(world, currentFeet, feet);
@@ -75,8 +86,38 @@ public final class MiningApproachPlanner {
         return Optional.empty();
     }
 
+    private static boolean hasExactLineOfSight(
+            World world, Entity entity, Vec3d eye, BlockPos target) {
+        // Test the center of each face. This avoids rejecting a valid side
+        // approach merely because the center ray grazes a neighboring block.
+        Vec3d[] points = {
+            new Vec3d(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.01),
+            new Vec3d(target.getX() + 0.5, target.getY() + 0.5, target.getZ() + 0.99),
+            new Vec3d(target.getX() + 0.01, target.getY() + 0.5, target.getZ() + 0.5),
+            new Vec3d(target.getX() + 0.99, target.getY() + 0.5, target.getZ() + 0.5),
+            new Vec3d(target.getX() + 0.5, target.getY() + 0.99, target.getZ() + 0.5),
+            new Vec3d(target.getX() + 0.5, target.getY() + 0.01, target.getZ() + 0.5)
+        };
+        for (Vec3d point : points) {
+            if (eye.squaredDistanceTo(point)
+                    > entity.getBlockInteractionRange() * entity.getBlockInteractionRange()) {
+                continue;
+            }
+            BlockHitResult hit = world.raycast(new RaycastContext(
+                eye, point, RaycastContext.ShapeType.OUTLINE,
+                RaycastContext.FluidHandling.NONE, entity));
+            if (hit.getBlockPos().equals(target)) return true;
+        }
+        return false;
+    }
+
     private static Vec3d eyePositionAt(BlockPos feet) {
         return new Vec3d(feet.getX() + 0.5, feet.getY() + 1.62, feet.getZ() + 0.5);
     }
 
+    private static int manhattan(BlockPos a, BlockPos b) {
+        return Math.abs(a.getX() - b.getX())
+            + Math.abs(a.getY() - b.getY())
+            + Math.abs(a.getZ() - b.getZ());
+    }
 }
