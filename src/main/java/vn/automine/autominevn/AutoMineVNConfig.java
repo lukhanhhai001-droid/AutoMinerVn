@@ -18,6 +18,8 @@ public final class AutoMineVNConfig {
     public static int routeReplanSeconds = 15;
     public static int miningDistance = 2;
     public static double maxMiningReach = 4.5;
+    // 0 = walk down to the target layer; 1 = mine the selected support block underfoot.
+    public static int descentMode = 0;
 
     private AutoMineVNConfig() {}
 
@@ -33,6 +35,7 @@ public final class AutoMineVNConfig {
         routeReplanSeconds = clamp(parseInt(properties, "routeReplanSeconds", 15), 5, 60);
         miningDistance = clamp(parseInt(properties, "miningDistance", 2), 1, 4);
         maxMiningReach = parseReach(properties.getProperty("maxMiningReach", "4.5"));
+        descentMode = clamp(parseInt(properties, "descentMode", 0), 0, 1);
     }
 
     public static double effectiveReach(double vanillaReach) {
@@ -48,6 +51,15 @@ public final class AutoMineVNConfig {
     public static void changeMiningDistance(int delta) {
         miningDistance = wrap(miningDistance + delta, 1, 4, 1);
         save();
+    }
+
+    public static void toggleDescentMode() {
+        descentMode = descentMode == 0 ? 1 : 0;
+        save();
+    }
+
+    public static String descentModeLabel() {
+        return descentMode == 0 ? "Đi bộ xuống đúng tầng" : "Đào block dưới chân";
     }
 
     public static void changeMiningReach(int delta) {
@@ -68,6 +80,7 @@ public final class AutoMineVNConfig {
         properties.setProperty("routeReplanSeconds", Integer.toString(routeReplanSeconds));
         properties.setProperty("miningDistance", Integer.toString(miningDistance));
         properties.setProperty("maxMiningReach", Double.toString(maxMiningReach));
+        properties.setProperty("descentMode", Integer.toString(descentMode));
         try {
             Files.createDirectories(FILE.getParent());
             try (OutputStream output = Files.newOutputStream(FILE)) {
