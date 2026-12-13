@@ -178,7 +178,7 @@ public final class MiningSafetyScanner {
         BlockPos supportPos = feet.down();
         BlockState support = world.getBlockState(supportPos);
         // Only report genuinely missing/unsafe support. Obstructions in the
-        // player's feet or head space must never trigger automatic floor placement.
+        // player's feet or head space must never trigger any block-placement action.
         return !support.getFluidState().isEmpty()
             || support.getCollisionShape(world, supportPos).isEmpty();
     }
