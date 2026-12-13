@@ -38,7 +38,7 @@ public final class AutoMineVNSettingsScreen extends Screen {
             () -> AutoMineVNConfig.changeMaxObstructionDistance(-1),
             () -> AutoMineVNConfig.changeMaxObstructionDistance(1));
 
-        addToggleRow(left, y + gap * 4, rowWidth, "Tự đào block che lộ trình",
+        addToggleRow(left, y + gap * 4, rowWidth, "Tự đào block che mục tiêu",
             AutoMineVNConfig.clearRouteObstructions,
             AutoMineVNConfig::toggleRouteObstructionClearing);
         addToggleRow(left, y + gap * 5, rowWidth, "Tự nhặt vật phẩm",
