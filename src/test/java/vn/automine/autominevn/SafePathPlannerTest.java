@@ -110,7 +110,7 @@ class SafePathPlannerTest {
     }
 
     @Test
-    void searchStopsAtConfiguredVisitedNodeLimit() {
+    void findsLongRouteWithinExpandedVisitedNodeBudget() {
         AreaSelection largeArea = new AreaSelection();
         largeArea.setFirst(new BlockPos(0, 5, 0));
         largeArea.setSecond(new BlockPos(500, 5, 399));
@@ -119,7 +119,7 @@ class SafePathPlannerTest {
 
         assertTrue(SafePathPlanner.findPath(
             largeArea, start, goal, pos -> true, (from, to) -> true
-        ).isEmpty());
+        ).isPresent());
     }
 
     @Test
