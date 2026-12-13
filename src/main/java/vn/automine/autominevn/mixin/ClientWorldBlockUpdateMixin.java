@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import vn.automine.autominevn.AutoMineVNClient;
 
 /**
- * Detects client-world transitions from air to a non-air block. A per-call
+ * Detects both block placement and block removal in the client world. A per-call
  * stack keeps nested block updates at the same position from consuming the
  * outer update's pending state.
  */
@@ -46,10 +46,12 @@ public abstract class ClientWorldBlockUpdateMixin {
         ArrayDeque<PendingUpdate> updates = AUTOMINEVN_UPDATES.get();
         PendingUpdate update = updates.pollLast();
         if (updates.isEmpty()) AUTOMINEVN_UPDATES.remove();
-        if (update == null || !update.pos().equals(pos) || !update.wasAir()) return;
-        if (cir.getReturnValueZ()
-                && !((ClientWorld)(Object)this).getBlockState(pos).isAir()) {
+        if (update == null || !update.pos().equals(pos) || !cir.getReturnValueZ()) return;
+        boolean isAir = ((ClientWorld)(Object)this).getBlockState(pos).isAir();
+        if (update.wasAir() && !isAir) {
             AutoMineVNClient.onBlockAppeared(pos);
+        } else if (!update.wasAir() && isAir) {
+            AutoMineVNClient.onBlockRemoved(pos);
         }
     }
 }
