@@ -6,12 +6,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.gui.DrawContext;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.block.BlockState;
-import net.minecraft.item.BlockItem;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.util.math.Box;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
-import net.minecraft.util.ActionResult;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;
 import net.minecraft.client.option.KeyBinding;
@@ -23,9 +18,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.Set;
 
 /**
  * Area selection, session controls, guarded single-block mining and conservative
@@ -35,30 +27,17 @@ import java.util.Set;
 public final class AutoMineVNClient implements ClientModInitializer {
     private static final AreaSelection AREA = new AreaSelection();
     private static final MiningSession SESSION = new MiningSession();
-    private static boolean pickupEnabled = true;
     private static int hudTicker;
     private static int waitForServerTicks;
     private static int failureCooldownTicks;
-    private static BlockPos pendingPickupPos;
-    private static int pickupWaitTicks;
-    private static final int PICKUP_WAIT_LIMIT_TICKS = 200;
     private static boolean startedBreaking;
     private static final MiningMovementController MOVEMENT = new MiningMovementController();
     private static BlockPos breakingPos;
     // Temporary in-area block that physically occludes the current serpentine target.
     private static BlockPos occlusionTarget;
-    // Newly placed blocks inside the selected cuboid are queued ahead of the normal plan.
-    private static final ArrayDeque<BlockPos> newBlockTargets = new ArrayDeque<>();
-    private static final Set<BlockPos> queuedNewBlocks = new HashSet<>();
-    private static boolean pendingPickupAdvancesSession;
-    private record PickupTask(BlockPos pos, boolean advancesSession) {
-        private PickupTask { pos = pos.toImmutable(); }
-    }
-    private static final ArrayDeque<PickupTask> deferredPickupTasks = new ArrayDeque<>();
     private static final int SERVER_CONFIRM_TIMEOUT_TICKS = 60;
-    private static BlockPos pendingFloorPos;
-    private static int floorConfirmTicks;
-    private static int floorPlacementCooldown;
+    // Temporary priority target used to open the next layer directly beneath the player.
+    private static BlockPos underFeetMiningTarget;
 
     @Override
     public void onInitializeClient() {
@@ -72,8 +51,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
             new KeyBinding("key.autominevn.run_pause", GLFW.GLFW_KEY_J, category));
         KeyBinding stop = KeyBindingHelper.registerKeyBinding(
             new KeyBinding("key.autominevn.stop", GLFW.GLFW_KEY_K, category));
-        KeyBinding pickupToggle = KeyBindingHelper.registerKeyBinding(
-            new KeyBinding("key.autominevn.pickup_toggle", GLFW.GLFW_KEY_P, category));
 
         HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
             MinecraftClient client = MinecraftClient.getInstance();
@@ -91,10 +68,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
             drawContext.drawTextWithShadow(client.textRenderer,
                 Text.literal("B2: " + (AREA.second() == null ? "Chưa chọn" : formatPos(AREA.second()))),
                 x, y, 0xFFFFFF);
-            y += 11;
-            drawContext.drawTextWithShadow(client.textRenderer,
-                Text.literal("Nhặt vật phẩm: " + (pickupEnabled ? "BẬT" : "TẮT")),
-                x, y, pickupEnabled ? 0x55FF55 : 0xFFAA55);
             y += 11;
             String state = SESSION.statusMessage();
             drawContext.drawTextWithShadow(client.textRenderer,
@@ -118,7 +91,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 x, y, 0xDDDDDD);
             y += 11;
             drawContext.drawTextWithShadow(client.textRenderer,
-                Text.literal("J: Chạy/Tạm dừng thủ công   K: Dừng   P: Nhặt"),
+                Text.literal("J: Chạy/Tạm dừng thủ công   K: Dừng"),
                 x, y, 0xAAAAAA);
         });
 
@@ -126,7 +99,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             if (client.player == null || client.world == null) return;
             while (selectB1.wasPressed()) {
                 resetBreaking(client);
-                clearPendingPickup();
+                clearMiningTransientState();
                 if (SESSION.state() == MiningSession.State.RUNNING
                         || SESSION.state() == MiningSession.State.PAUSED) SESSION.stop();
                 AREA.setFirst(client.player.getBlockPos());
@@ -135,7 +108,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             while (selectB2.wasPressed()) {
                 resetBreaking(client);
-                clearPendingPickup();
+                clearMiningTransientState();
                 if (SESSION.state() == MiningSession.State.RUNNING
                         || SESSION.state() == MiningSession.State.PAUSED) SESSION.stop();
                 AREA.setSecond(client.player.getBlockPos());
@@ -153,7 +126,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                         || SESSION.state() == MiningSession.State.COMPLETED
                         || SESSION.state() == MiningSession.State.ERROR) {
                     resetBreaking(client);
-                    clearPendingPickup();
+                    clearMiningTransientState();
                     failureCooldownTicks = 0;
                     SESSION.start(AREA);
                     client.player.sendMessage(Text.literal("Auto MineVN: "
@@ -167,24 +140,18 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             while (stop.wasPressed()) {
                 resetBreaking(client);
-                clearPendingPickup();
+                clearMiningTransientState();
                 SESSION.stop();
                 client.player.sendMessage(Text.literal("Auto MineVN: Đã dừng"), false);
             }
-            while (pickupToggle.wasPressed()) {
-                pickupEnabled = !pickupEnabled;
-                if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup(client);
-                client.player.sendMessage(Text.literal("Thu nhặt vật phẩm: "
-                    + (pickupEnabled ? "BẬT" : "TẮT")), false);
-            }
-
             if (failureCooldownTicks > 0) failureCooldownTicks--;
             if (SESSION.state() == MiningSession.State.RUNNING) {
-                // Newly placed blocks take priority even while the previous
-                // target's drops are being collected. Resume that pickup wait
-                // after the priority queue has been cleared.
-                if (pendingPickupPos != null && newBlockTargets.isEmpty()) tickPickupWait(client);
-                else tickMining(client);
+                // Hard-disable the vanilla use-item input while automation runs.
+                // This prevents accidental right-click block placement even if
+                // the physical use key is held by the player or another input tool.
+                client.options.useKey.setPressed(false);
+                // Keep mining the next planned/priority target immediately.
+                tickMining(client);
             }
             if (++hudTicker >= 10) {
                 hudTicker = 0;
@@ -206,15 +173,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
             () -> selectCorner(client, true),
             () -> selectCorner(client, false),
             () -> toggleMining(client),
-            () -> stopMining(client),
-            () -> togglePickup(client)
+            () -> stopMining(client)
         );
     }
 
     private static void selectCorner(MinecraftClient client, boolean first) {
         if (client.player == null) return;
         resetBreaking(client);
-        clearPendingPickup();
+        clearMiningTransientState();
         if (SESSION.state() == MiningSession.State.RUNNING || SESSION.state() == MiningSession.State.PAUSED) SESSION.stop();
         if (first) AREA.setFirst(client.player.getBlockPos()); else AREA.setSecond(client.player.getBlockPos());
         client.player.sendMessage(Text.literal("Auto MineVN: Đã chọn " + (first ? "B1" : "B2")
@@ -230,7 +196,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 || SESSION.state() == MiningSession.State.COMPLETED
                 || SESSION.state() == MiningSession.State.ERROR) {
             resetBreaking(client);
-            clearPendingPickup();
+            clearMiningTransientState();
             failureCooldownTicks = 0;
             SESSION.start(AREA);
         } else {
@@ -241,52 +207,18 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     private static void stopMining(MinecraftClient client) {
         resetBreaking(client);
-        clearPendingPickup();
+        clearMiningTransientState();
         SESSION.stop();
-    }
-
-    private static void togglePickup(MinecraftClient client) {
-        pickupEnabled = !pickupEnabled;
-        if (!pickupEnabled && pendingPickupPos != null) finishPendingPickup(client);
-        if (client.player != null) client.player.sendMessage(Text.literal("Thu nhặt: "
-            + (pickupEnabled ? "BẬT" : "TẮT")), false);
-    }
-
-    /** Called by the client-world mixin after an air cell becomes a real block. */
-    public static void onBlockAppeared(BlockPos pos) {
-        if (pos == null || SESSION.state() != MiningSession.State.RUNNING || !AREA.contains(pos)) return;
-        BlockPos immutable = pos.toImmutable();
-        // Do not re-queue the temporary support block that this mod itself placed.
-        if (immutable.equals(pendingFloorPos)) return;
-        if (queuedNewBlocks.add(immutable)) newBlockTargets.addFirst(immutable);
-        if (immutable.equals(occlusionTarget)) occlusionTarget = null;
-    }
-
-    private static void discardInactiveNewTargets(MinecraftClient client) {
-        while (!newBlockTargets.isEmpty()) {
-            BlockPos first = newBlockTargets.peekFirst();
-            if (first != null && AREA.contains(first) && !client.world.getBlockState(first).isAir()) break;
-            newBlockTargets.removeFirst();
-            if (first != null) queuedNewBlocks.remove(first);
-        }
-    }
-
-    private static void finishNewBlockTarget(BlockPos pos) {
-        if (pos == null) return;
-        if (pos.equals(newBlockTargets.peekFirst())) newBlockTargets.removeFirst();
-        else newBlockTargets.remove(pos);
-        queuedNewBlocks.remove(pos);
     }
 
     private static void tickMining(MinecraftClient client) {
         if (client.interactionManager == null || failureCooldownTicks > 0) return;
-        discardInactiveNewTargets(client);
         BlockPos sessionTarget = SESSION.currentTarget();
         // Fast-forward over already-empty cells in bounded batches. A large
         // selected cuboid may contain many air blocks; checking only one per
         // tick makes target discovery needlessly slow.
         int emptyCellsScanned = 0;
-        while (newBlockTargets.isEmpty() && sessionTarget != null && emptyCellsScanned < 256
+        while (sessionTarget != null && emptyCellsScanned < 1024
                 && AREA.contains(sessionTarget)
                 && client.world.getBlockState(sessionTarget).isAir()) {
             SESSION.markCurrentMined();
@@ -311,13 +243,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
             occlusionTarget = null;
             resetBreaking(client);
         }
-        BlockPos newBlockTarget = newBlockTargets.peekFirst();
-        // A physical obstruction must be cleared before the newly queued block
-        // behind it can be reached. New blocks still preempt the normal plan.
+        // A physical obstruction and the under-feet layer transition take priority.
         boolean miningObstruction = occlusionTarget != null;
-        boolean miningNewBlock = !miningObstruction && newBlockTarget != null;
+        boolean miningUnderFeetTarget = !miningObstruction && underFeetMiningTarget != null;
         BlockPos target = miningObstruction ? occlusionTarget
-            : (miningNewBlock ? newBlockTarget : sessionTarget);
+            : (miningUnderFeetTarget ? underFeetMiningTarget : sessionTarget);
         BlockState state = client.world.getBlockState(target);
         if (state.isAir()) {
             resetBreaking(client);
@@ -325,82 +255,141 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 occlusionTarget = null;
                 return;
             }
-            if (miningNewBlock) {
-                finishNewBlockTarget(target);
-                beginPickupWait(target, false);
+            if (miningUnderFeetTarget) {
+                underFeetMiningTarget = null;
                 return;
             }
-            beginPickupWait(target, true);
+            if (!miningObstruction) SESSION.markCurrentMined();
             return;
         }
 
         String hazard = MiningSafetyScanner.inspectTarget(client.world, target);
         if (hazard != null) {
             resetBreaking(client);
-            if (miningNewBlock) {
-                finishNewBlockTarget(target);
-                if (target.equals(occlusionTarget)) occlusionTarget = null;
+            if (miningUnderFeetTarget) {
+                underFeetMiningTarget = null;
                 client.player.sendMessage(Text.literal(
-                    "Auto MineVN: Bỏ qua block mới không an toàn: " + hazard), true);
+                    "Auto MineVN: Không đào block dưới chân vì không an toàn: " + hazard), true);
                 return;
             }
             registerFailure("Tạm thời bỏ qua mục tiêu nguy hiểm: " + hazard,
-                !miningObstruction && !miningNewBlock);
+                !miningObstruction);
             return;
         }
 
-        if (MiningSafetyScanner.hasMissingGround(
-                client.world, client.player.getBlockPos(), client.player.isOnGround())) {
-            resetBreaking(client);
-            if (!tickFloorPlacement(client)) {
-                registerFailure("Chưa thể đặt nền an toàn; sẽ tự thử lại",
-                    !miningObstruction && !miningNewBlock);
-            }
-            return;
-        }
+        // No block placement is performed. The player descends only through normal
+        // world physics after the selected block has been mined.
 
         if (!ensureSuitableTool(client, state)) {
             resetBreaking(client);
             registerFailure("Chưa có công cụ phù hợp còn đủ độ bền; sẽ tự thử lại",
-                !miningObstruction && !miningNewBlock);
+                !miningObstruction);
             return;
         }
 
         BlockPos feetBlock = BlockPos.ofFloored(client.player.getX(),
             client.player.getY() - 0.05, client.player.getZ());
         BlockPos headBlock = feetBlock.up();
-        if (target.equals(feetBlock) || target.equals(headBlock)) {
+        // A block occupying the player's head cell cannot be mined safely.
+        // A block directly beneath the feet is different: keep it as the active
+        // target and first walk to a safe adjacent tile, instead of skipping it
+        // (which previously made floor-level targets disappear from the plan).
+        if (target.equals(headBlock)) {
             resetBreaking(client);
             if (miningObstruction) {
                 occlusionTarget = null;
-            } else if (miningNewBlock) {
-                finishNewBlockTarget(target);
             } else {
-                SESSION.skipCurrent("Bỏ qua block đang chiếm vị trí người chơi");
+                SESSION.skipCurrent("Bỏ qua block nằm trong vị trí đầu người chơi");
             }
             return;
         }
-
-        // First honor the player's current view: if the vanilla ray already
-        // hits the exact target, begin mining immediately without unnecessary
-        // camera movement.
-        double reach = client.player.getBlockInteractionRange();
-        HitResult currentHit = client.player.raycast(reach, 1.0F, false);
-        BlockHitResult blockHit = currentHit instanceof BlockHitResult currentBlockHit
-                && currentBlockHit.getBlockPos().equals(target)
-            ? currentBlockHit : null;
-
-        // While following a route, do not rotate back toward the target every
-        // tick. That old behavior fought the movement controller's waypoint
-        // steering and caused the player to turn in place or oscillate.
-        if (blockHit == null && MOVEMENT.isApproaching(target)) {
+        if (target.equals(feetBlock)) {
+            resetBreaking(client);
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
             if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
                     || movement == MiningMovementController.Result.BLOCKED) {
                 MOVEMENT.stop(client);
-                registerFailure("Đường tới block bị chặn; đang tính lại hướng tiếp cận",
-                    !miningObstruction && !miningNewBlock);
+                registerFailure("Đang tìm vị trí bên cạnh để đào block dưới chân",
+                    !miningObstruction);
+                if (movement == MiningMovementController.Result.BLOCKED) {
+                    failureCooldownTicks = 5;
+                }
             }
+            return;
+        }
+
+        // Do not mine from the player's current position, even if the target
+        // is already within reach. First walk to a validated standing tile
+        // directly beside the target; mining starts only after arrival.
+        double reach = client.player.getBlockInteractionRange();
+        BlockHitResult blockHit = null;
+
+        // Descend naturally through the selected layers: when the next target
+        // is the selected block directly under the player's feet, look straight
+        // down and mine it with the normal vanilla raycast. Only do this when
+        // another selected layer exists below and that lower block is solid,
+        // so the player lands safely inside the selected cuboid.
+        boolean targetUnderFeet = target.equals(feetBlock.down());
+        if (targetUnderFeet && target.getY() > AREA.minY()) {
+            BlockPos landingBlock = target.down();
+            BlockState landingState = client.world.getBlockState(landingBlock);
+            if (!landingState.getFluidState().isEmpty()
+                    || landingState.getCollisionShape(client.world, landingBlock).isEmpty()) {
+                resetBreaking(client);
+                MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+                if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
+                        || movement == MiningMovementController.Result.BLOCKED) {
+                    MOVEMENT.stop(client);
+                    queueUnderFeetMiningTarget(client, target);
+                    registerFailure("Không có nền an toàn để xuống lớp dưới",
+                        !miningObstruction);
+                }
+                return;
+            }
+            MOVEMENT.stop(client);
+            MOVEMENT.clear();
+            client.player.setPitch(90.0F);
+            HitResult floorHit = client.player.raycast(reach, 1.0F, false);
+            blockHit = floorHit instanceof BlockHitResult floorBlockHit
+                    && floorBlockHit.getBlockPos().equals(target)
+                ? floorBlockHit : null;
+            if (blockHit == null) {
+                resetBreaking(client);
+                return;
+            }
+        } else if (targetUnderFeet) {
+            // At the bottom boundary there is no selected layer to land on.
+            // Step aside and mine the boundary block from its side instead.
+            resetBreaking(client);
+            MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+            if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
+                    || movement == MiningMovementController.Result.BLOCKED) {
+                MOVEMENT.stop(client);
+                registerFailure("Đang tìm vị trí bên cạnh để đào block dưới chân",
+                    !miningObstruction);
+            }
+            return;
+        }
+
+        // Mandatory approach phase: reach the adjacent standing tile and
+        // let the movement controller confirm arrival before aiming or mining.
+        // This prevents mining at long range while the player is still walking.
+        if (!MOVEMENT.hasCompletedApproach(target)) {
+            MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+            if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
+                    || movement == MiningMovementController.Result.BLOCKED) {
+                MOVEMENT.stop(client);
+                if (movement == MiningMovementController.Result.NO_SAFE_ROUTE) {
+                    queueUnderFeetMiningTarget(client, target);
+                }
+                registerFailure("Không tới được vị trí sát block; đang thử lại",
+                    !miningObstruction);
+                if (movement == MiningMovementController.Result.BLOCKED) {
+                    failureCooldownTicks = 5;
+                }
+            }
+            // ARRIVED also returns here; the next tick begins target aiming
+            // from the confirmed adjacent position.
             return;
         }
 
@@ -420,11 +409,14 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 aimZ = target.getZ() + 0.98;
             }
             boolean standingAboveTarget = target.equals(feetBlock.down());
-            Vec3d aimPoint = new Vec3d(
-                aimX,
-                standingAboveTarget ? target.getY() + 0.98 : target.getY() + 0.50,
-                aimZ
-            );
+            Vec3d aimPoint = MOVEMENT.aimPointFor(target);
+            if (aimPoint == null) {
+                aimPoint = new Vec3d(
+                    aimX,
+                    standingAboveTarget ? target.getY() + 0.98 : target.getY() + 0.50,
+                    aimZ
+                );
+            }
 
             Vec3d delta = aimPoint.subtract(client.player.getEyePos());
             double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
@@ -434,13 +426,16 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 * (180.0 / Math.PI)));
             float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
             float pitchDelta = MathHelper.wrapDegrees(pitch - client.player.getPitch());
+            // Snap the view to the selected face in one client tick, then
+            // confirm the exact vanilla ray hit before sending a mining action.
             client.player.setYaw(client.player.getYaw()
-                + MathHelper.clamp(yawDelta, -28.0F, 28.0F));
+                + MathHelper.clamp(yawDelta, -180.0F, 180.0F));
             client.player.setPitch(client.player.getPitch()
-                + MathHelper.clamp(pitchDelta, -20.0F, 20.0F));
+                + MathHelper.clamp(pitchDelta, -90.0F, 90.0F));
 
-            // Let the camera settle before testing the ray again.
-            if (Math.abs(yawDelta) > 1.5F || Math.abs(pitchDelta) > 1.5F) {
+            // Turn toward the selected face faster, then verify the exact
+            // vanilla ray hit before starting the normal mining interaction.
+            if (Math.abs(yawDelta) > 2.5F || Math.abs(pitchDelta) > 2.5F) {
                 resetBreaking(client);
                 return;
             }
@@ -451,12 +446,19 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 blockHit = aimedBlockHit;
             } else {
                 resetBreaking(client);
+                if (MOVEMENT.hasCompletedApproach(target)) MOVEMENT.clear();
                 MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
                 if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
                         || movement == MiningMovementController.Result.BLOCKED) {
                     MOVEMENT.stop(client);
+                    if (movement == MiningMovementController.Result.NO_SAFE_ROUTE) {
+                        queueUnderFeetMiningTarget(client, target);
+                    }
                     registerFailure("Chưa tìm được vị trí an toàn nhìn thấy đúng block mục tiêu",
-                        !miningObstruction && !miningNewBlock);
+                        !miningObstruction);
+                    if (movement == MiningMovementController.Result.BLOCKED) {
+                        failureCooldownTicks = 5;
+                    }
                 }
                 return;
             }
@@ -474,7 +476,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             waitForServerTicks = 0;
             if (!startedBreaking) {
                 registerFailure("Thao tác đào bị từ chối",
-                    !miningObstruction && !miningNewBlock);
+                    !miningObstruction);
                 resetBreaking(client);
             }
             return;
@@ -489,176 +491,39 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     occlusionTarget = null;
                     return;
                 }
-                if (miningNewBlock) {
-                    finishNewBlockTarget(target);
-                    beginPickupWait(target, false);
+                if (miningUnderFeetTarget) {
+                    underFeetMiningTarget = null;
                     return;
                 }
-                beginPickupWait(target, true);
+                if (!miningObstruction) SESSION.markCurrentMined();
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
                 resetBreaking(client);
                 registerFailure("Chưa nhận xác nhận block từ máy chủ",
-                    !miningObstruction && !miningNewBlock);
+                    !miningObstruction);
             }
         }
     }
 
     /**
-     * Places one ordinary block beneath the player only when both the target
-     * cell and clicked support cell are inside the selected cuboid. Mining
-     * remains paused until the world confirms the placed block.
+     * If the next lower-layer target has no safe approach, prioritize the
+     * solid selected block directly under the player so the miner can open
+     * a descent shaft rather than repeatedly trying the unreachable waypoint.
      */
-    private static boolean tickFloorPlacement(MinecraftClient client) {
-        if (client.interactionManager == null || !client.player.isOnGround()) return false;
-        if (floorPlacementCooldown > 0) {
-            floorPlacementCooldown--;
-            return true;
-        }
-
-        if (pendingFloorPos != null) {
-            BlockState placed = client.world.getBlockState(pendingFloorPos);
-            if (!placed.isAir() && placed.getFluidState().isEmpty()
-                    && !placed.getCollisionShape(client.world, pendingFloorPos).isEmpty()) {
-                pendingFloorPos = null;
-                floorConfirmTicks = 0;
-                return true;
-            }
-            if (++floorConfirmTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
-                pendingFloorPos = null;
-                floorConfirmTicks = 0;
-                floorPlacementCooldown = 20;
-                return false;
-            }
-            return true;
-        }
-
-        BlockPos placePos = client.player.getBlockPos().down();
-        BlockPos supportPos = placePos.down();
-        if (!AREA.contains(placePos) || !AREA.contains(supportPos)) return false;
-
-        BlockState replaceState = client.world.getBlockState(placePos);
-        BlockState supportState = client.world.getBlockState(supportPos);
-        if (!replaceState.isReplaceable() || !replaceState.getFluidState().isEmpty()
-                || client.world.getBlockEntity(placePos) != null
-                || !supportState.getFluidState().isEmpty()
-                || supportState.getCollisionShape(client.world, supportPos).isEmpty()) {
-            return false;
-        }
-
-        int slot = -1;
-        for (int i = 0; i < 9; i++) {
-            ItemStack stack = client.player.getInventory().getStack(i);
-            if (stack.getItem() instanceof BlockItem blockItem) {
-                BlockState candidate = blockItem.getBlock().getDefaultState();
-                if (!candidate.isAir() && candidate.getFluidState().isEmpty()
-                        && !candidate.getCollisionShape(client.world, placePos).isEmpty()) {
-                    slot = i;
-                    break;
-                }
-            }
-        }
-        if (slot < 0) return false;
-
-        client.player.getInventory().setSelectedSlot(slot);
-        Vec3d hitPos = new Vec3d(placePos.getX() + 0.5,
-            supportPos.getY() + 1.0, placePos.getZ() + 0.5);
-        BlockHitResult hit = new BlockHitResult(hitPos, Direction.UP, supportPos, false);
-        ActionResult result = client.interactionManager.interactBlock(
-            client.player, Hand.MAIN_HAND, hit);
-        if (result.isAccepted()) {
-            pendingFloorPos = placePos.toImmutable();
-            floorConfirmTicks = 0;
-            return true;
-        }
-        floorPlacementCooldown = 20;
-        return false;
+    private static void queueUnderFeetMiningTarget(MinecraftClient client, BlockPos failedTarget) {
+        if (client == null || client.player == null || failedTarget == null
+                || underFeetMiningTarget != null) return;
+        BlockPos feet = BlockPos.ofFloored(client.player.getX(),
+            client.player.getY() - 0.05, client.player.getZ());
+        BlockPos underFeet = feet.down();
+        if (!AREA.contains(underFeet) || underFeet.getY() <= AREA.minY()
+                || underFeet.equals(failedTarget)
+                || client.world.getBlockState(underFeet).isAir()) return;
+        underFeetMiningTarget = underFeet.toImmutable();
     }
 
-    private static void beginPickupWait(BlockPos minedPos, boolean advancesSession) {
-        if (!pickupEnabled) {
-            if (advancesSession) SESSION.markCurrentMined();
-            return;
-        }
-        // Preserve an earlier drop task when a newly placed priority block
-        // interrupts its pickup wait.
-        if (pendingPickupPos != null) {
-            deferredPickupTasks.addLast(
-                new PickupTask(pendingPickupPos, pendingPickupAdvancesSession));
-        }
-        pendingPickupPos = minedPos.toImmutable();
-        pendingPickupAdvancesSession = advancesSession;
-        pickupWaitTicks = 0;
-    }
-
-    private static void tickPickupWait(MinecraftClient client) {
-        if (!pickupEnabled || pendingPickupPos == null) {
-            finishPendingPickup(client);
-            return;
-        }
-        Box searchBox = new Box(pendingPickupPos).expand(2.5);
-        boolean dropsRemain = !client.world.getEntitiesByClass(
-            ItemEntity.class, searchBox, item -> item.isAlive() && !item.getStack().isEmpty()
-        ).isEmpty();
-        pickupWaitTicks++;
-        if (dropsRemain) {
-            // Approach the drop using the same conservative, same-height route
-            // planner. The controller keeps movement inside the selected area.
-            MiningMovementController.Result pickupMove =
-                MOVEMENT.tick(client, AREA, pendingPickupPos);
-            if (pickupMove == MiningMovementController.Result.BLOCKED
-                    || pickupMove == MiningMovementController.Result.NO_SAFE_ROUTE) {
-                MOVEMENT.stop(client);
-            }
-        } else {
-            MOVEMENT.stop(client);
-            MOVEMENT.clear();
-            finishPendingPickup(client);
-            return;
-        }
-        if (pickupWaitTicks >= PICKUP_WAIT_LIMIT_TICKS) {
-            MOVEMENT.stop(client);
-            MOVEMENT.clear();
-            finishPendingPickup(client);
-        }
-    }
-
-    private static void finishPendingPickup(MinecraftClient client) {
-        if (pendingPickupPos == null) return;
-        BlockPos finishedPos = pendingPickupPos;
-        boolean advancesSession = pendingPickupAdvancesSession;
-        pendingPickupPos = null;
-        pendingPickupAdvancesSession = false;
-        pickupWaitTicks = 0;
-        // A block can be placed back into the cell while its drops are being
-        // collected. Never advance the plan unless that exact planned cell is
-        // still air at confirmation time.
-        if (advancesSession && SESSION.state() == MiningSession.State.RUNNING
-                && finishedPos.equals(SESSION.currentTarget())) {
-            if (client != null && client.world != null
-                    && client.world.getBlockState(finishedPos).isAir()) {
-                SESSION.markCurrentMined();
-            } else if (client != null && client.world != null) {
-                onBlockAppeared(finishedPos);
-            }
-        }
-        if (!deferredPickupTasks.isEmpty()) {
-            PickupTask next = deferredPickupTasks.removeFirst();
-            pendingPickupPos = next.pos();
-            pendingPickupAdvancesSession = next.advancesSession();
-        }
-    }
-
-    private static void clearPendingPickup() {
+    private static void clearMiningTransientState() {
         occlusionTarget = null;
-        newBlockTargets.clear();
-        queuedNewBlocks.clear();
-        pendingPickupPos = null;
-        pendingPickupAdvancesSession = false;
-        deferredPickupTasks.clear();
-        pickupWaitTicks = 0;
-        pendingFloorPos = null;
-        floorConfirmTicks = 0;
-        floorPlacementCooldown = 0;
+        underFeetMiningTarget = null;
     }
 
     private static BlockPos getActiveTarget(MinecraftClient client) {
@@ -667,8 +532,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 && !client.world.getBlockState(occlusionTarget).isAir()) {
             return occlusionTarget;
         }
-        if (client.world != null) discardInactiveNewTargets(client);
-        if (!newBlockTargets.isEmpty()) return newBlockTargets.peekFirst();
         return SESSION.currentTarget();
     }
 

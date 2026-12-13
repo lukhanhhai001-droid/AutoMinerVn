@@ -1,6 +1,6 @@
-# Auto MineVN
+# Auto MineVN Pro
 
-**Auto MineVN** là mod Fabric phía client dành cho Minecraft Java **1.21.11**, thiết kế để hỗ trợ đào theo vùng B1–B2 bằng các thao tác chơi bình thường. Mục tiêu triển khai là dùng được trên Zalith Launcher Android và các launcher Fabric tương thích.
+**Auto MineVN Pro** là mod Fabric phía client dành cho Minecraft Java **1.21.11**. Dự án hướng tới điều hướng và đào theo vùng với kiểm tra an toàn, chạy trên launcher Fabric cho PC và Android (bao gồm Zalith Launcher khi profile đáp ứng yêu cầu).
 
 ## Điều khiển
 
@@ -10,60 +10,58 @@
 | H | Chọn góc B2 tại vị trí người chơi |
 | J | Chạy / Tạm dừng thủ công |
 | K | Dừng phiên đào |
-| P | Bật / Tắt chờ nhặt vật phẩm |
 
-Mở **Mods → Auto MineVN → Configure** để dùng menu. Cần cài **Mod Menu** tương thích nếu muốn mở cấu hình từ danh sách Mods.
+Mở **Mods → Auto MineVN → Configure** để dùng menu. Cần cài Mod Menu tương thích nếu muốn mở cấu hình từ danh sách Mods.
 
-## Cách hoạt động
+## Nguyên tắc hoạt động
 
 1. Chọn hai góc B1 và B2 để tạo vùng hình hộp.
-2. Mod lập thứ tự đào zíc-zắc theo từng hàng, hoàn thành lớp trên rồi chuyển xuống lớp dưới.
-3. Mod tìm đường đi ngang cùng độ cao bằng phím tiến thông thường, sau đó đào từng block khi block nằm trong tầm tương tác vanilla và đang được ngắm trúng.
-4. Mod chọn công cụ phù hợp trong 9 ô hotbar, có kiểm tra độ bền dự phòng.
-5. Khi đào xong, mod chờ world cập nhật rồi mới cộng tiến độ. Có thể bật chờ item rơi gần vị trí vừa đào.
-6. Phần trăm hoàn thành, số block và mục tiêu hiện tại được hiển thị trên HUD/action bar.
+2. Lập thứ tự đào zíc-zắc theo từng hàng, hoàn thành lớp trên rồi chuyển xuống lớp dưới.
+3. Bộ tiếp cận tìm vị trí đứng an toàn có thể nhìn thấy đúng block mục tiêu.
+4. Bộ tìm đường A* kiểm tra từng ô đứng và từng bước di chuyển; đường đi có thể thay đổi độ cao tối đa một block mỗi bước.
+5. Trước khi đào, mod kiểm tra lại tia ngắm vanilla và chỉ tương tác với đúng tọa độ mục tiêu.
+6. Tiến độ chỉ tăng sau khi world nhận xác nhận block đã biến mất.
+7. Công cụ phù hợp được chọn từ 9 ô hotbar, có kiểm tra độ bền dự phòng.
 
-## Xử lý lỗi và tạm dừng
+## An toàn và phục hồi
 
-- Lỗi tạm thời như hụt ngắm, thao tác đào bị từ chối hoặc máy chủ cập nhật chậm sẽ được thử lại sau khoảng nghỉ; không còn tự tạm dừng chỉ vì đã đủ 3 lần thử.
-- Phím **J** dùng để tạm dừng hoặc chạy tiếp; phím **K** dừng phiên.
-- Các tình huống an toàn nghiêm trọng vẫn có thể tự tạm dừng, ví dụ phát hiện nguy cơ chất lỏng/trọng lực gần mục tiêu, người chơi thiếu nền an toàn hoặc không có công cụ phù hợp. Đây là chốt bảo vệ, không phải lỗi thử lại thông thường.
-- Giới hạn vùng tối đa **1.000.000 block** để tránh chọn nhầm khu vực quá lớn.
+- Không mở rộng tầm tương tác, không đào xuyên vật cản và không dịch chuyển tức thời.
+- Nếu không nhìn thấy đúng mục tiêu, mod tìm vị trí tiếp cận khác thay vì đào block chắn đường.
+- Tìm đường có giới hạn node để tránh chiếm dụng tài nguyên vô hạn.
+- Có kiểm tra nguy cơ chất lỏng, block rơi, nền đứng và không gian người chơi.
+- J dùng để tạm dừng/chạy tiếp; K dừng phiên.
+- Các thao tác đào vẫn được máy chủ xác nhận; mod không bỏ qua bảo vệ máy chủ.
 
-## Giới hạn hiện tại
+## Giới hạn cần biết
 
-- Bộ di chuyển hiện chỉ xử lý đường đi ngang cùng độ cao; chưa tự nhảy, leo dốc, vượt hố sâu hoặc xử lý địa hình phức tạp.
-- Cơ chế đào hiện là tiếp cận mục tiêu rồi đào trong tầm tương tác bình thường; **chưa phải cơ chế vừa đi vừa đào liên tục ở vị trí cách người chơi 2 block**.
-- Chưa có khung viền vùng chọn 3D xuyên địa hình như Litematica.
-- Việc nhặt vật phẩm hiện chỉ chờ item rơi gần block vừa đào, không bảo đảm thu gom được vật phẩm ở xa.
-- Cần thử nghiệm thực tế trong game và trên máy chủ mục tiêu; CI build thành công không thay thế cho kiểm thử gameplay.
-
-Mod không mở rộng tầm đào, không dịch chuyển tức thời, không bỏ qua bảo vệ máy chủ và không có chức năng né anti-cheat. Chỉ sử dụng trên máy chủ cho phép.
+- Đường đi là lập kế hoạch dựa trên dữ liệu thế giới client; máy chủ có thể từ chối hoặc hiệu chỉnh chuyển động.
+- Kiểm tra ô đứng chưa thay thế mô phỏng va chạm toàn thân cho mọi hình dạng block tùy biến.
+- Không tự di chuyển để nhặt vật phẩm; item rơi được để lại tại chỗ để ưu tiên đào liên tục.
+- Cần kiểm thử thực tế trong game và trên máy chủ mục tiêu; CI build thành công không thay thế cho kiểm thử gameplay.
 
 ## Tương thích
 
-Mod yêu cầu:
 - Minecraft Java **1.21.11**
-- Fabric Loader tương thích
-- Fabric API tương thích với 1.21.11
+- Fabric Loader và Fabric API tương thích
 - Java **21**
+- PC và launcher Android hỗ trợ profile Fabric Java 21, bao gồm Zalith Launcher
 
-Có thể cài cùng JAR trên Zalith Launcher, PojavLauncher, Fold Craft Launcher hoặc launcher PC nếu profile đáp ứng các yêu cầu trên. Đây là tương thích theo nền tảng Fabric; từng thiết bị/launcher vẫn cần kiểm thử riêng.
+Cùng một JAR có thể dùng trên PC và Android; từng launcher/thiết bị vẫn cần kiểm thử riêng.
 
 ## Cài đặt
 
 1. Tạo profile Minecraft Java 1.21.11 với Fabric Loader.
 2. Cài Fabric API tương thích.
-3. Chép JAR Auto MineVN vào thư mục `mods` của đúng profile.
+3. Chép JAR Auto MineVN vào thư mục mods của đúng profile.
 4. Khởi động bằng Java 21.
-5. Chọn B1/B2 rồi nhấn **J** để chạy.
+5. Chọn B1/B2 rồi nhấn J để chạy.
 
 ## Build từ mã nguồn
 
-Yêu cầu JDK 21. Trong thư mục dự án:
+Yêu cầu JDK 21:
 
 ```bash
 gradle build
 ```
 
-JAR nằm trong `build/libs/`. GitHub Actions tự chạy build khi có commit lên nhánh `main`.
+JAR nằm trong `build/libs/`. GitHub Actions tự chạy build khi có commit lên nhánh chính hoặc nhánh phát triển.

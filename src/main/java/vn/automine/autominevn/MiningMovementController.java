@@ -18,17 +18,18 @@ public final class MiningMovementController {
 
     private final RouteFollower follower = new RouteFollower();
     private BlockPos plannedTarget;
+    private Vec3d plannedAimPoint;
     private BlockPos lastConfirmedPosition;
     private int ticksWithoutWaypointProgress;
     private double lastProgressX;
     private double lastProgressZ;
     private boolean jumpStartedForWaypoint;
 
-    private static final int MOVEMENT_TIMEOUT_TICKS = 120;
-    private static final double PROGRESS_EPSILON_SQUARED = 0.0025;
+    private static final int MOVEMENT_TIMEOUT_TICKS = 40;
+    private static final double PROGRESS_EPSILON_SQUARED = 0.0004;
     private static final double WAYPOINT_CENTER_EPSILON_SQUARED = 0.025;
-    private static final float TURN_RATE_DEGREES = 12.0F;
-    private static final float MOVE_ALIGNMENT_DEGREES = 18.0F;
+    private static final float TURN_RATE_DEGREES = 45.0F;
+    private static final float DIRECTION_INPUT_THRESHOLD = 0.38268343F;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
         if (client == null || client.player == null || client.world == null
@@ -52,18 +53,38 @@ public final class MiningMovementController {
                 client.world, area, feet, target, eyePosition, interactionReach,
                 client.player
             );
-            if (plan.isEmpty()) {
+            List<BlockPos> route;
+            Vec3d aimPoint;
+            if (plan.isPresent()) {
+                route = plan.get().route();
+                aimPoint = plan.get().aimPoint();
+            } else if (target.equals(feet.down())) {
+                // Fallback for a block directly under the player's feet:
+                // leave the target cell by walking to a safe cardinal neighbor.
+                // Do not require a successful simulated face ray first; after
+                // reaching the adjacent tile, normal vanilla aiming validates
+                // the exact target before mining it.
+                Optional<List<BlockPos>> escapeRoute =
+                    findFloorEscapeRoute(client, feet, target);
+                if (escapeRoute.isEmpty()) {
+                    stop(client);
+                    clear();
+                    return Result.NO_SAFE_ROUTE;
+                }
+                route = escapeRoute.get();
+                aimPoint = null;
+            } else {
                 stop(client);
                 clear();
                 return Result.NO_SAFE_ROUTE;
             }
-            List<BlockPos> route = plan.get().route();
             if (!follower.setRoute(route)) {
                 stop(client);
                 clear();
                 return Result.NO_SAFE_ROUTE;
             }
             plannedTarget = target.toImmutable();
+            plannedAimPoint = aimPoint;
             lastConfirmedPosition = feet.toImmutable();
             ticksWithoutWaypointProgress = 0;
             lastProgressX = client.player.getX();
@@ -74,7 +95,6 @@ public final class MiningMovementController {
         BlockPos waypoint = follower.nextWaypoint();
         if (waypoint == null) {
             stop(client);
-            clear();
             return Result.ARRIVED;
         }
 
@@ -83,7 +103,7 @@ public final class MiningMovementController {
         // used to discard the route and cause oscillation.
         if (!client.player.isOnGround()) {
             client.options.jumpKey.setPressed(false);
-            steer(client, waypoint, 30.0F);
+            steer(client, waypoint);
             client.options.sprintKey.setPressed(false);
             return Result.MOVING;
         }
@@ -93,7 +113,7 @@ public final class MiningMovementController {
             double centerDz = waypoint.getZ() + 0.5 - client.player.getZ();
             if (centerDx * centerDx + centerDz * centerDz
                     > WAYPOINT_CENTER_EPSILON_SQUARED) {
-                steer(client, waypoint, MOVE_ALIGNMENT_DEGREES);
+                steer(client, waypoint);
                 return Result.MOVING;
             }
 
@@ -117,7 +137,6 @@ public final class MiningMovementController {
         waypoint = follower.nextWaypoint();
         if (waypoint == null) {
             stop(client);
-            clear();
             return Result.ARRIVED;
         }
         if (!MiningSafetyScanner.isSafeWalkingStep(client.world, feet, waypoint)) {
@@ -153,17 +172,39 @@ public final class MiningMovementController {
             return Result.BLOCKED;
         }
 
-        steer(client, waypoint, MOVE_ALIGNMENT_DEGREES);
+        steer(client, waypoint);
         client.options.sprintKey.setPressed(false);
         return Result.MOVING;
+    }
+
+    /**
+     * Finds a safe adjacent standing tile when the active target is the
+     * selected block directly beneath the player. This fallback deliberately
+     * does not require a raycast aim point: it only moves the player off the
+     * target, then the normal mining path verifies the exact block hit.
+     */
+    private static Optional<List<BlockPos>> findFloorEscapeRoute(
+            MinecraftClient client, BlockPos feet, BlockPos target) {
+        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        List<BlockPos> bestRoute = null;
+        for (int[] direction : directions) {
+            BlockPos candidate = target.add(direction[0], 1, direction[1]);
+            if (!MiningSafetyScanner.isSafeWalkingPosition(client.world, candidate)) continue;
+            Optional<List<BlockPos>> route =
+                MiningSafetyScanner.findSafePathFromAnywhere(client.world, feet, candidate);
+            if (route.isPresent()
+                    && (bestRoute == null || route.get().size() < bestRoute.size())) {
+                bestRoute = route.get();
+            }
+        }
+        return Optional.ofNullable(bestRoute);
     }
 
     /**
      * Turns gradually while allowing forward movement once the heading is
      * close enough. This removes the old rotate-stop-rotate-stop behaviour.
      */
-    private static void steer(MinecraftClient client, BlockPos waypoint,
-                              float movementAlignment) {
+    private static void steer(MinecraftClient client, BlockPos waypoint) {
         double dx = waypoint.getX() + 0.5 - client.player.getX();
         double dz = waypoint.getZ() + 0.5 - client.player.getZ();
         float desiredYaw = (float)(MathHelper.atan2(dz, dx)
@@ -171,11 +212,22 @@ public final class MiningMovementController {
         float yawDelta = MathHelper.wrapDegrees(desiredYaw - client.player.getYaw());
         float yawStep = MathHelper.clamp(yawDelta,
             -TURN_RATE_DEGREES, TURN_RATE_DEGREES);
-        client.player.setYaw(client.player.getYaw() + yawStep);
-        client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 4.0F));
+        float nextYaw = client.player.getYaw() + yawStep;
+        client.player.setYaw(nextYaw);
+        client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 8.0F));
 
-        // Do not walk while facing substantially away from the waypoint.
-        client.options.forwardKey.setPressed(Math.abs(yawDelta) <= movementAlignment);
+        // Translate the waypoint direction into forward/back/strafe input
+        // relative to the current camera yaw. This keeps walking toward the
+        // waypoint while the camera turns, instead of standing still until
+        // alignment is complete. Diagonal input is normalized by Minecraft.
+        float remainingYaw = (float)Math.toRadians(
+            MathHelper.wrapDegrees(desiredYaw - nextYaw));
+        float forward = (float)Math.cos(remainingYaw);
+        float sideways = (float)Math.sin(remainingYaw);
+        client.options.forwardKey.setPressed(forward > DIRECTION_INPUT_THRESHOLD);
+        client.options.backKey.setPressed(forward < -DIRECTION_INPUT_THRESHOLD);
+        client.options.rightKey.setPressed(sideways > DIRECTION_INPUT_THRESHOLD);
+        client.options.leftKey.setPressed(sideways < -DIRECTION_INPUT_THRESHOLD);
         client.options.sprintKey.setPressed(false);
     }
 
@@ -187,12 +239,27 @@ public final class MiningMovementController {
     /** True while a route for this exact target is currently being followed. */
     public boolean isApproaching(BlockPos target) {
         return target != null && plannedTarget != null
-            && plannedTarget.equals(target) && follower.hasRoute();
+            && plannedTarget.equals(target) && follower.hasRoute()
+            && !follower.isComplete();
+    }
+
+    /** Exact face sample validated by the approach planner for this target. */
+    public Vec3d aimPointFor(BlockPos target) {
+        return target != null && target.equals(plannedTarget) ? plannedAimPoint : null;
+    }
+
+    /** True when the player reached the planned standing tile for this target. */
+    public boolean hasCompletedApproach(BlockPos target) {
+        return target != null && target.equals(plannedTarget)
+            && follower.hasRoute() && follower.isComplete();
     }
 
     public void stop(MinecraftClient client) {
         if (client != null && client.options != null) {
             client.options.forwardKey.setPressed(false);
+            client.options.backKey.setPressed(false);
+            client.options.leftKey.setPressed(false);
+            client.options.rightKey.setPressed(false);
             client.options.sprintKey.setPressed(false);
             client.options.jumpKey.setPressed(false);
         }
@@ -201,6 +268,7 @@ public final class MiningMovementController {
     public void clear() {
         follower.clear();
         plannedTarget = null;
+        plannedAimPoint = null;
         lastConfirmedPosition = null;
         ticksWithoutWaypointProgress = 0;
         lastProgressX = 0.0;

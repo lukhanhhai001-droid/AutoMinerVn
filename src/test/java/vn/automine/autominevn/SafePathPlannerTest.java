@@ -101,6 +101,29 @@ class SafePathPlannerTest {
     }
 
     @Test
+    void canRouteOverRidgeHigherThanTwoBlocksAboveEndpoints() {
+        BlockPos start = new BlockPos(0, 5, 0);
+        BlockPos goal = new BlockPos(6, 5, 0);
+        List<BlockPos> path = SafePathPlanner.findPathWithinBounds(
+            start, goal, 0, 6, 0, 0,
+            pos -> switch (pos.getX()) {
+                case 0, 6 -> pos.getY() == 5;
+                case 1, 5 -> pos.getY() == 6;
+                case 2, 4 -> pos.getY() == 7;
+                case 3 -> pos.getY() == 8;
+                default -> false;
+            },
+            (from, to) -> Math.abs(from.getY() - to.getY()) <= 1
+                && Math.abs(from.getX() - to.getX()) == 1
+                && from.getZ() == to.getZ()
+        ).orElseThrow();
+
+        assertEquals(start, path.get(0));
+        assertEquals(goal, path.get(path.size() - 1));
+        assertEquals(8, path.stream().mapToInt(BlockPos::getY).max().orElseThrow());
+    }
+
+    @Test
     void sameStartAndGoalReturnsSinglePosition() {
         BlockPos point = new BlockPos(1, 5, 1);
         assertEquals(
