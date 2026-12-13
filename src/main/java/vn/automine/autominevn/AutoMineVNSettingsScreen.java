@@ -18,7 +18,7 @@ public final class AutoMineVNSettingsScreen extends Screen {
         int center = this.width / 2;
         int rowWidth = Math.min(300, this.width - 20);
         int left = center - rowWidth / 2;
-        int y = this.height / 2 - 76;
+        int y = this.height / 2 - 88;
 
         addSettingRow(left, y, rowWidth, "Thời gian vẽ lại lộ trình",
             AutoMineVNConfig.routeReplanSeconds + " giây",
@@ -74,9 +74,6 @@ public final class AutoMineVNSettingsScreen extends Screen {
         context.fill(0, 0, this.width, this.height, 0x99000000);
         context.drawCenteredTextWithShadow(this.textRenderer, this.title,
             this.width / 2, this.height / 2 - 112, 0x55FFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer,
-            Text.literal("Chọn - / + để điều chỉnh; bấm kiểu xuống tầng để đổi chế độ."),
-            this.width / 2, this.height / 2 + 96, 0xFFFFFF);
         super.render(context, mouseX, mouseY, delta);
     }
 
