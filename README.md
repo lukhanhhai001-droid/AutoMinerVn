@@ -26,6 +26,10 @@ Mở **Mods → Auto MineVN → Configure** (cần Mod Menu tương thích) đ�
 8. Mod chọn công cụ phù hợp trong 9 ô hotbar và giữ lại một phần độ bền dự phòng.
 9. Có thể bật/tắt nhặt vật phẩm. Tiến độ, tầng hiện tại và tọa độ mục tiêu được hiển thị trên HUD/action bar.
 
+### Chuyển tầng
+
+Khi hoàn tất một lớp, mod dừng đào, tìm một vị trí đứng an toàn có đủ footprint 3×3 nằm trong vùng B1–B2, đi đến đúng tâm vị trí đó rồi nhả toàn bộ phím di chuyển. Chỉ sau khi người chơi đứng yên, mod mới đào lối 3×3 (đào tám ô xung quanh trước, ô giữa sau) để rơi xuống tầng kế tiếp. Mod chờ người chơi tiếp đất rồi mới quét lớp mới; nếu không tìm được vị trí hoặc không thể xuống tầng an toàn, phiên đào sẽ dừng thay vì đi vòng hoặc chuyển tầng giả.
+
 ## Cài đặt trong game
 
 Mở **Mods → Auto MineVN → Configure → Cài đặt**.
