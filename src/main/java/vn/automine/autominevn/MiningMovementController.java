@@ -33,6 +33,12 @@ public final class MiningMovementController {
     private static final float MOVE_ALIGNMENT_DEGREES = 45.0F;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
+        return tick(client, area, target, null);
+    }
+
+    /** Follow the exact predecessor tile when supplied by the serpentine session. */
+    public Result tick(MinecraftClient client, AreaSelection area, BlockPos target,
+                       BlockPos requiredStandPosition) {
         if (client == null || client.player == null || client.world == null
                 || client.options == null || area == null || target == null) {
             stop(client);
@@ -50,10 +56,11 @@ public final class MiningMovementController {
                 || !follower.hasRoute()) {
             Vec3d eyePosition = client.player.getEyePos();
             double interactionReach = AutoMineVNConfig.effectiveReach(client.player.getBlockInteractionRange());
-            Optional<MiningApproachPlanner.Plan> plan = MiningApproachPlanner.findPlan(
-                client.world, area, feet, target, eyePosition, interactionReach,
-                client.player
-            );
+            Optional<MiningApproachPlanner.Plan> plan = requiredStandPosition == null
+                ? MiningApproachPlanner.findPlan(client.world, area, feet, target,
+                    eyePosition, interactionReach, client.player)
+                : MiningApproachPlanner.findPlanAt(client.world, area, feet, target,
+                    requiredStandPosition, eyePosition, interactionReach, client.player);
             if (plan.isEmpty()) {
                 stop(client);
                 clear();
