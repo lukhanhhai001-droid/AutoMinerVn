@@ -84,6 +84,13 @@ public final class MiningSession {
         }
     }
 
+    /** Reopen a cell previously counted as empty when a new block appears there. */
+    public void reopenOneCompletedCell() {
+        if (state != State.RUNNING) return;
+        if (completed > 0) completed--;
+        statusMessage = "Có block mới trong vùng; ưu tiên quét lại từ lớp cao";
+    }
+
     public void skipCurrent(String reason) {
         if (state != State.RUNNING) return;
         currentTarget = null;
