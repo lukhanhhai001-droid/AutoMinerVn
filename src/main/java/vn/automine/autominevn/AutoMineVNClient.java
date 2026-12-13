@@ -50,6 +50,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static BlockPos breakingPos;
     // Temporary in-area block that physically occludes the current serpentine target.
     private static BlockPos occlusionTarget;
+    // If a support block cannot be mined, fall back to walking down for this position.
+    private static BlockPos skippedDescentSupport;
     // Newly placed blocks inside the selected cuboid are queued ahead of the normal plan.
     private static final ArrayDeque<BlockPos> newBlockTargets = new ArrayDeque<>();
     private static final Set<BlockPos> queuedNewBlocks = new HashSet<>();
@@ -399,6 +401,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
         BlockPos target = miningObstruction ? occlusionTarget
             : (miningNewBlock ? newBlockTarget : sessionTarget);
         BlockPos feetBlock = client.player.getBlockPos();
+        if (skippedDescentSupport != null && !skippedDescentSupport.equals(feetBlock.down())) {
+            skippedDescentSupport = null;
+        }
         // Mine only the selected support block directly below a grounded player.
         // If the floor is outside the selected area, the planner walks down instead.
         boolean miningDescentBlock = !miningObstruction && !miningNewBlock
@@ -406,6 +411,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             && client.player.isOnGround()
             && sessionTarget.getY() < feetBlock.getY()
             && AREA.contains(feetBlock.down())
+            && !feetBlock.down().equals(skippedDescentSupport)
             && !client.world.getBlockState(feetBlock.down()).isAir();
         if (miningDescentBlock) target = feetBlock.down();
         BlockState state = client.world.getBlockState(target);
@@ -578,6 +584,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             startedBreaking = client.interactionManager.attackBlock(target, side);
             waitForServerTicks = 0;
             if (!startedBreaking) {
+                if (miningDescentBlock) skippedDescentSupport = target.toImmutable();
                 registerFailure("Thao tác đào bị từ chối",
                     !miningObstruction && !miningNewBlock && !miningDescentBlock);
                 resetBreaking(client);
@@ -611,6 +618,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 SESSION.markCurrentMined();
                 beginPickupWait(target, false);
             } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
+                if (miningDescentBlock) skippedDescentSupport = target.toImmutable();
                 resetBreaking(client);
                 registerFailure("Chưa nhận xác nhận block từ máy chủ",
                     !miningObstruction && !miningNewBlock && !miningDescentBlock);
@@ -694,6 +702,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     private static void clearPendingPickup() {
         occlusionTarget = null;
+        skippedDescentSupport = null;
         newBlockTargets.clear();
         queuedNewBlocks.clear();
         pendingPickupPos = null;
