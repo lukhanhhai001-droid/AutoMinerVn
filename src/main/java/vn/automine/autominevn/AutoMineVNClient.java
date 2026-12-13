@@ -254,7 +254,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     }
 
     private static void togglePickup(MinecraftClient client) {
-        AutoMineVNConfig.pickupEnabled = !AutoMineVNConfig.pickupEnabled;
+        AutoMineVNConfig.togglePickupEnabled();
         if (!AutoMineVNConfig.pickupEnabled && pendingPickupPos != null) finishPendingPickup(client);
         if (client.player != null) client.player.sendMessage(Text.literal("Thu nhặt: "
             + (AutoMineVNConfig.pickupEnabled ? "BẬT" : "TẮT")), false);
