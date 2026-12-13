@@ -358,9 +358,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             return;
         }
-        // Only place a temporary safety floor when the player is over a
-        // vertical gap of at least two blocks. Never place into the active
-        // under-feet mining target: that block must be mined to descend.
+        // Safety placement is only a last resort over a drop deeper than
+        // two full blocks. Never place into the active under-feet target:
+        // that block must be mined to descend to the next selected layer.
         if (!target.equals(feetBlock.down()) && tickFloorPlacement(client)) {
             resetBreaking(client);
             return;
@@ -627,15 +627,16 @@ public final class AutoMineVNClient implements ClientModInitializer {
         BlockPos placePos = feet.down();
         if (!AREA.contains(placePos)) return false;
 
-        // Count consecutive empty cells below the player's feet. Require
-        // two full air blocks; a one-block gap must never trigger placement.
+        // Count empty cells starting immediately below the feet. Require
+        // at least THREE consecutive air blocks (strictly deeper than 2).
+        // One- and two-block gaps must never trigger support placement.
         int gapDepth = 0;
         BlockPos scan = placePos;
         while (gapDepth < 16 && client.world.getBlockState(scan).isAir()) {
             gapDepth++;
             scan = scan.down();
         }
-        if (gapDepth < 2) return false;
+        if (gapDepth < 3) return false;
 
         BlockState replaceState = client.world.getBlockState(placePos);
         if (!replaceState.isReplaceable() || !replaceState.getFluidState().isEmpty()
