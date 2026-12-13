@@ -54,7 +54,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static int priorityLayerY = Integer.MIN_VALUE;
     private static long priorityLayerScanIndex;
     private static boolean priorityLayerScanning;
-    private static final int PRIORITY_SCAN_BUDGET_PER_TICK = 8192;
+    private static final int PRIORITY_SCAN_BUDGET_PER_TICK = 16384;
     private static boolean pendingPickupAdvancesSession;
     private record PickupTask(BlockPos pos, boolean advancesSession) {
         private PickupTask { pos = pos.toImmutable(); }
@@ -333,7 +333,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // selected cuboid may contain many air blocks; checking only one per
         // tick makes target discovery needlessly slow.
         int emptyCellsScanned = 0;
-        while (newBlockTargets.isEmpty() && sessionTarget != null && emptyCellsScanned < 8192
+        while (newBlockTargets.isEmpty() && sessionTarget != null && emptyCellsScanned < 16384
                 && AREA.contains(sessionTarget)
                 && client.world.getBlockState(sessionTarget).isAir()) {
             SESSION.markCurrentMined();
