@@ -2,17 +2,9 @@ package vn.automine.autominevn;
 
 import net.minecraft.util.math.BlockPos;
 
-/**
- * Small, deterministic state machine for one selected mining plan.
- *
- * It deliberately does not perform game actions. The client controller must
- * call markCurrentMined only after the client/server world state confirms the
- * target is no longer the original block, and must pause on unresolved errors.
- */
+/** Session state for random, layer-by-layer mining inside a selected cuboid. */
 public final class MiningSession {
-    public enum State {
-        IDLE, RUNNING, PAUSED, STOPPED, COMPLETED, ERROR
-    }
+    public enum State { IDLE, RUNNING, PAUSED, STOPPED, COMPLETED, ERROR }
 
     private State state = State.IDLE;
     private AreaSelection area;
@@ -20,14 +12,14 @@ public final class MiningSession {
     private long completed;
     private int retriesForCurrent;
     private String statusMessage = "Chưa bắt đầu";
+    private BlockPos currentTarget;
 
     public void start(AreaSelection selection) {
-        // Clear previous session data first so an invalid restart cannot expose
-        // stale progress or targets from an older mining plan.
         area = null;
         total = 0;
         completed = 0;
         retriesForCurrent = 0;
+        currentTarget = null;
 
         if (selection == null || !selection.isComplete() || selection.blockCount() <= 0
                 || !selection.isWithinBlockLimit()) {
@@ -37,16 +29,14 @@ public final class MiningSession {
                 ? "Khu vực quá lớn (tối đa 1.000.000 block)" : "Khu vực chưa hợp lệ";
             return;
         }
-        // Snapshot both corners so later selection edits cannot mutate an active plan.
+
         AreaSelection snapshot = new AreaSelection();
         snapshot.setFirst(selection.first());
         snapshot.setSecond(selection.second());
         area = snapshot;
-        total = SerpentinePlanner.size(snapshot);
-        completed = 0;
-        retriesForCurrent = 0;
+        total = snapshot.blockCount();
         state = State.RUNNING;
-        statusMessage = "Đang chạy";
+        statusMessage = "Đang đào ngẫu nhiên theo từng lớp";
     }
 
     public void togglePause() {
@@ -55,51 +45,54 @@ public final class MiningSession {
             statusMessage = "Đã tạm dừng";
         } else if (state == State.PAUSED) {
             state = State.RUNNING;
-            statusMessage = "Đang chạy";
+            statusMessage = "Đang đào ngẫu nhiên theo từng lớp";
         }
     }
 
     public void stop() {
         if (state != State.IDLE) {
             state = State.STOPPED;
+            currentTarget = null;
             statusMessage = "Đã dừng";
         }
     }
 
     public BlockPos currentTarget() {
-        if (state != State.RUNNING || area == null || completed >= total) return null;
-        return SerpentinePlanner.positionAt(area, completed);
+        return state == State.RUNNING ? currentTarget : null;
     }
 
-    /** Call only after the target block change is confirmed by the world. */
+    public void setCurrentTarget(BlockPos target) {
+        if (state != State.RUNNING) return;
+        currentTarget = target == null ? null : target.toImmutable();
+    }
+
+    /** Call only after the target cell is confirmed empty. */
     public void markCurrentMined() {
-        if (state != State.RUNNING || completed >= total) return;
-        completed++;
+        if (state != State.RUNNING) return;
+        currentTarget = null;
         retriesForCurrent = 0;
-        if (completed >= total) {
+        if (completed < total) completed++;
+        finishIfComplete();
+    }
+
+    public void finishIfComplete() {
+        if (state == State.RUNNING && total > 0 && completed >= total) {
+            completed = total;
+            currentTarget = null;
             state = State.COMPLETED;
             statusMessage = "Hoàn thành khu vực";
         }
     }
 
-    /** Advances past a block currently occupied by the player without trying to break it. */
     public void skipCurrent(String reason) {
-        if (state != State.RUNNING || completed >= total) return;
-        completed++;
+        if (state != State.RUNNING) return;
+        currentTarget = null;
         retriesForCurrent = 0;
-        statusMessage = reason == null ? "Bỏ qua block đang bị chiếm chỗ" : reason;
-        if (completed >= total) {
-            state = State.COMPLETED;
-            statusMessage = "Hoàn thành khu vực";
-        }
+        if (completed < total) completed++;
+        statusMessage = reason == null ? "Đã bỏ qua block" : reason;
+        finishIfComplete();
     }
 
-    /**
-     * Records a transient failure without pausing the session. The client
-     * controller applies a cooldown before retrying, so temporary server lag,
-     * missed raycasts, or delayed block updates do not stop unattended mining.
-     * Safety-critical conditions are handled separately and may still pause.
-     */
     public boolean markCurrentFailed(String reason) {
         if (state != State.RUNNING) return false;
         retriesForCurrent++;
@@ -116,7 +109,7 @@ public final class MiningSession {
 
     public int progressPercent() {
         if (total <= 0) return 0;
-        return (int) Math.min(100L, completed * 100L / total);
+        return (int)Math.min(100L, completed * 100L / total);
     }
 
     public int currentLayer() {
