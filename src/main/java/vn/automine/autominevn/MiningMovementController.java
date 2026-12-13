@@ -24,7 +24,6 @@ public final class MiningMovementController {
     private double lastProgressZ;
     private boolean jumpStartedForWaypoint;
 
-    // Rebuild the route after 15 seconds without measurable movement (20 TPS).\n    private static final int MOVEMENT_TIMEOUT_TICKS = 300;
     private static final double PROGRESS_EPSILON_SQUARED = 0.0025;
     // Smaller yaw steps and a wider steering window avoid repeated stop-turn-go movement.
     private static final float TURN_RATE_DEGREES = 12.0F;
@@ -47,7 +46,7 @@ public final class MiningMovementController {
         if (plannedTarget == null || !plannedTarget.equals(target)
                 || !follower.hasRoute()) {
             Vec3d eyePosition = client.player.getEyePos();
-            double interactionReach = client.player.getBlockInteractionRange();
+            double interactionReach = AutoMineVNConfig.effectiveReach(client.player.getBlockInteractionRange());
             Optional<MiningApproachPlanner.Plan> plan = MiningApproachPlanner.findPlan(
                 client.world, area, feet, target, eyePosition, interactionReach,
                 client.player
@@ -142,7 +141,7 @@ public final class MiningMovementController {
             ticksWithoutWaypointProgress = 0;
             lastProgressX = client.player.getX();
             lastProgressZ = client.player.getZ();
-        } else if (++ticksWithoutWaypointProgress >= MOVEMENT_TIMEOUT_TICKS) {
+        } else if (++ticksWithoutWaypointProgress >= AutoMineVNConfig.routeReplanSeconds * 20) {
             stop(client);
             clear();
             return Result.STUCK;
