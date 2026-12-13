@@ -333,14 +333,32 @@ public final class AutoMineVNClient implements ClientModInitializer {
         BlockPos feetBlock = BlockPos.ofFloored(client.player.getX(),
             client.player.getY() - 0.05, client.player.getZ());
         BlockPos headBlock = feetBlock.up();
-        if (target.equals(feetBlock) || target.equals(headBlock)) {
+        // A block occupying the player's head cell cannot be mined safely.
+        // A block directly beneath the feet is different: keep it as the active
+        // target and first walk to a safe adjacent tile, instead of skipping it
+        // (which previously made floor-level targets disappear from the plan).
+        if (target.equals(headBlock)) {
             resetBreaking(client);
             if (miningObstruction) {
                 occlusionTarget = null;
             } else if (miningNewBlock) {
                 finishNewBlockTarget(target);
             } else {
-                SESSION.skipCurrent("Bỏ qua block đang chiếm vị trí người chơi");
+                SESSION.skipCurrent("Bỏ qua block nằm trong vị trí đầu người chơi");
+            }
+            return;
+        }
+        if (target.equals(feetBlock)) {
+            resetBreaking(client);
+            MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+            if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
+                    || movement == MiningMovementController.Result.BLOCKED) {
+                MOVEMENT.stop(client);
+                registerFailure("Đang tìm vị trí bên cạnh để đào block dưới chân",
+                    !miningObstruction && !miningNewBlock);
+                if (movement == MiningMovementController.Result.BLOCKED) {
+                    failureCooldownTicks = 5;
+                }
             }
             return;
         }
