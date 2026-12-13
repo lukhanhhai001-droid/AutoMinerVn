@@ -146,6 +146,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
             }
             if (failureCooldownTicks > 0) failureCooldownTicks--;
             if (SESSION.state() == MiningSession.State.RUNNING) {
+                // Hard-disable the vanilla use-item input while automation runs.
+                // This prevents accidental right-click block placement even if
+                // the physical use key is held by the player or another input tool.
+                client.options.useKey.setPressed(false);
                 // Keep mining the next planned/priority target immediately.
                 tickMining(client);
             }
