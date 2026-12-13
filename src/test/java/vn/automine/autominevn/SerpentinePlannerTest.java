@@ -20,8 +20,8 @@ class SerpentinePlannerTest {
         assertEquals(List.of(
             new BlockPos(0, 4, 0), new BlockPos(1, 4, 0),
             new BlockPos(1, 4, 1), new BlockPos(0, 4, 1),
-            new BlockPos(0, 3, 0), new BlockPos(1, 3, 0),
-            new BlockPos(1, 3, 1), new BlockPos(0, 3, 1)
+            new BlockPos(0, 3, 1), new BlockPos(1, 3, 1),
+            new BlockPos(1, 3, 0), new BlockPos(0, 3, 0)
         ), plan);
     }
 
@@ -51,7 +51,26 @@ class SerpentinePlannerTest {
         assertEquals((long) plan.size(), plan.stream().distinct().count());
         assertTrue(plan.stream().allMatch(area::contains));
         assertEquals(new BlockPos(2, 2, 1), plan.get(0));
-        assertEquals(new BlockPos(4, 1, 3), plan.get(plan.size() - 1));
+        assertEquals(new BlockPos(2, 1, 1), plan.get(plan.size() - 1));
+    }
+
+
+    @Test
+    void eachNewLayerStartsDirectlyBelowPreviousLayerEnd() {
+        AreaSelection area = new AreaSelection();
+        area.setFirst(new BlockPos(0, 5, 0));
+        area.setSecond(new BlockPos(2, 3, 3));
+
+        long blocksPerLayer = 12;
+        for (int layer = 0; layer < 2; layer++) {
+            BlockPos endOfLayer = SerpentinePlanner.positionAt(
+                area, (layer + 1L) * blocksPerLayer - 1L);
+            BlockPos startOfNextLayer = SerpentinePlanner.positionAt(
+                area, (layer + 1L) * blocksPerLayer);
+            assertEquals(endOfLayer.getX(), startOfNextLayer.getX());
+            assertEquals(endOfLayer.getZ(), startOfNextLayer.getZ());
+            assertEquals(endOfLayer.getY() - 1, startOfNextLayer.getY());
+        }
     }
 
     @Test
