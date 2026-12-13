@@ -20,9 +20,7 @@ public final class MiningApproachPlanner {
     private static final int HORIZONTAL_SEARCH_RADIUS = 1;
     private static final int MIN_HORIZONTAL_MANHATTAN = 1;
     private static final int MAX_HORIZONTAL_MANHATTAN = 1;
-    // Prefer standing directly on top of the target so it can be mined downward.
-    // If that tile is unsafe or unreachable, try a directly adjacent side tile
-    // only; never settle for a position two horizontal blocks away.
+    // Stand beside the target at a reachable floor height; never stand on the target.
     private static final int[] FEET_Y_OFFSETS = {1, 0, -1};
 
     private MiningApproachPlanner() {}
@@ -54,19 +52,8 @@ public final class MiningApproachPlanner {
         Vec3d targetCenter = Vec3d.ofCenter(target);
         List<BlockPos> candidates = new ArrayList<>();
 
-        // First try the tile directly above the target. This lets the player mine
-        // downward from the top surface using ordinary vanilla reach.
-        BlockPos aboveTarget = target.up();
-        if (MiningSafetyScanner.isSafeWalkingPosition(world, aboveTarget)) {
-            Vec3d eye = eyePositionAt(aboveTarget);
-            if (eye.squaredDistanceTo(targetCenter) <= reachSquared
-                    && hasExactLineOfSight(world, raycastEntity, eye, target, safeReach)) {
-                candidates.add(aboveTarget);
-            }
-        }
-
-        // Fallback: approach from a side tile exactly one horizontal block away.
-        // Every candidate is checked for exact vanilla line of sight.
+        // Approach only from a side tile exactly one horizontal block away.
+        // The tile directly on top of the target is deliberately never considered.
 
         for (int dy : FEET_Y_OFFSETS) {
             for (int dx = -HORIZONTAL_SEARCH_RADIUS; dx <= HORIZONTAL_SEARCH_RADIUS; dx++) {
@@ -89,8 +76,7 @@ public final class MiningApproachPlanner {
         // Every candidate is directly beside the target; choose the reachable
         // adjacent tile requiring the shortest safe walking route.
         candidates.sort(Comparator
-            .comparingInt((BlockPos feet) -> feet.equals(aboveTarget) ? 0 : 1)
-            .thenComparingInt(feet -> manhattan(currentFeet, feet))
+            .comparingInt((BlockPos feet) -> manhattan(currentFeet, feet))
             .thenComparingInt(feet -> Math.abs(feet.getY() - currentFeet.getY())));
 
         for (BlockPos feet : candidates) {
@@ -110,9 +96,7 @@ public final class MiningApproachPlanner {
         int horizontal = Math.abs(feet.getX() - target.getX())
             + Math.abs(feet.getZ() - target.getZ());
         int vertical = Math.abs(feet.getY() - target.getY());
-        if (!feet.equals(target.up())
-                && (horizontal < MIN_HORIZONTAL_MANHATTAN
-                    || horizontal > MAX_HORIZONTAL_MANHATTAN || vertical > 1)) return false;
+        if (horizontal != 1 || vertical > 1) return false;
         double safeReach = Math.max(0.1, reach - 0.30);
         return eye.squaredDistanceTo(Vec3d.ofCenter(target)) <= safeReach * safeReach
             && hasExactLineOfSight(world, entity, eye, target, safeReach);
