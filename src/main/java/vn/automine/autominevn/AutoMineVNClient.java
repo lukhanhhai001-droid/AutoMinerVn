@@ -391,7 +391,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     target = chooseRandomNearbyTarget(client);
                     SESSION.setCurrentTarget(target);
                 } else if (activeLayerY > AREA.minY()) {
-                    if (!descendingLayer) prepareDescentTargets(client);
+                    if (!descendingLayer && !prepareDescentTargets(client)) return;
                     if (!descentTargets.isEmpty()) {
                         target = descentTargets.get(0);
                         SESSION.setCurrentTarget(target);
@@ -616,7 +616,11 @@ public final class AutoMineVNClient implements ClientModInitializer {
     }
 
     /** Build the 3×3 descent patch directly below the player's feet, clipped to the selected cuboid. */
-    private static void prepareDescentTargets(MinecraftClient client) {
+    private static boolean prepareDescentTargets(MinecraftClient client) {
+        // Wait until the player has fallen onto the next layer. Otherwise the
+        // 3×3 scan would inspect the just-cleared layer above and skip descent.
+        if (!client.player.isOnGround()
+                || client.player.getBlockPos().getY() > activeLayerY) return false;
         descendingLayer = true;
         descentTargets.clear();
         int y = client.player.getBlockPos().getY() - 1;
@@ -648,6 +652,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         } else if (AREA.contains(descentCenter) && completedCells.add(descentCenter)) {
             SESSION.markCurrentMined();
         }
+        return true;
     }
 
     private static void removeDescentTarget(BlockPos pos) {
