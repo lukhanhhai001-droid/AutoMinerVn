@@ -16,10 +16,12 @@ public final class AutoMineVNConfig {
     private static final double[] REACH_STEPS = {2.0, 2.5, 3.0, 3.5, 4.0, 4.5};
 
     public static int routeReplanSeconds = 15;
-    public static int miningDistance = 1;
+    public static final int miningDistance = 1;
     public static double maxMiningReach = 4.5;
-    // 0 = walk down to the target layer; 1 = mine the selected support block underfoot.
-    public static int descentMode = 0;
+    public static boolean pickupEnabled = true;
+    public static boolean clearRouteObstructions = true;
+    public static int maxRouteObstructionBlocks = 6;
+    public static double maxObstructionDistance = 3.5;
 
     private AutoMineVNConfig() {}
 
@@ -33,10 +35,14 @@ public final class AutoMineVNConfig {
             }
         }
         routeReplanSeconds = clamp(parseInt(properties, "routeReplanSeconds", 15), 5, 60);
-        // Fixed at one adjacent block so the player never walks ahead of the mining route.
-        miningDistance = 1;
         maxMiningReach = parseReach(properties.getProperty("maxMiningReach", "4.5"));
-        descentMode = clamp(parseInt(properties, "descentMode", 0), 0, 1);
+        pickupEnabled = Boolean.parseBoolean(properties.getProperty("pickupEnabled", "true"));
+        clearRouteObstructions = Boolean.parseBoolean(
+            properties.getProperty("clearRouteObstructions", "true"));
+        maxRouteObstructionBlocks = clamp(
+            parseInt(properties, "maxRouteObstructionBlocks", 6), 1, 12);
+        maxObstructionDistance = parseDistance(
+            properties.getProperty("maxObstructionDistance", "3.5"));
     }
 
     public static double effectiveReach(double vanillaReach) {
@@ -47,21 +53,6 @@ public final class AutoMineVNConfig {
     public static void changeRouteReplanSeconds(int delta) {
         routeReplanSeconds = wrap(routeReplanSeconds + delta, 5, 60, 5);
         save();
-    }
-
-    public static void changeMiningDistance(int delta) {
-        miningDistance = 1;
-        save();
-        save();
-    }
-
-    public static void toggleDescentMode() {
-        descentMode = descentMode == 0 ? 1 : 0;
-        save();
-    }
-
-    public static String descentModeLabel() {
-        return descentMode == 0 ? "Đi bộ xuống đúng tầng" : "Đào block dưới chân";
     }
 
     public static void changeMiningReach(int delta) {
@@ -77,12 +68,36 @@ public final class AutoMineVNConfig {
         save();
     }
 
+    public static void togglePickupEnabled() {
+        pickupEnabled = !pickupEnabled;
+        save();
+    }
+
+    public static void toggleRouteObstructionClearing() {
+        clearRouteObstructions = !clearRouteObstructions;
+        save();
+    }
+
+    public static void changeMaxRouteObstructionBlocks(int delta) {
+        maxRouteObstructionBlocks = wrap(maxRouteObstructionBlocks + delta, 1, 12, 1);
+        save();
+    }
+
+    public static void changeMaxObstructionDistance(int delta) {
+        int halfBlocks = (int)Math.round(maxObstructionDistance * 2.0);
+        halfBlocks = wrap(halfBlocks + delta, 4, 9, 1);
+        maxObstructionDistance = halfBlocks / 2.0;
+        save();
+    }
+
     private static void save() {
         Properties properties = new Properties();
         properties.setProperty("routeReplanSeconds", Integer.toString(routeReplanSeconds));
-        properties.setProperty("miningDistance", Integer.toString(miningDistance));
         properties.setProperty("maxMiningReach", Double.toString(maxMiningReach));
-        properties.setProperty("descentMode", Integer.toString(descentMode));
+        properties.setProperty("pickupEnabled", Boolean.toString(pickupEnabled));
+        properties.setProperty("clearRouteObstructions", Boolean.toString(clearRouteObstructions));
+        properties.setProperty("maxRouteObstructionBlocks", Integer.toString(maxRouteObstructionBlocks));
+        properties.setProperty("maxObstructionDistance", Double.toString(maxObstructionDistance));
         try {
             Files.createDirectories(FILE.getParent());
             try (OutputStream output = Files.newOutputStream(FILE)) {
@@ -111,6 +126,17 @@ public final class AutoMineVNConfig {
             // Use default below.
         }
         return 4.5;
+    }
+
+    private static double parseDistance(String value) {
+        try {
+            double parsed = Double.parseDouble(value.trim());
+            if (parsed >= 2.0 && parsed <= 4.5
+                    && Math.abs(parsed * 2.0 - Math.rint(parsed * 2.0)) < 0.001) return parsed;
+        } catch (NumberFormatException ignored) {
+            // Use default below.
+        }
+        return 3.5;
     }
 
     private static int clamp(int value, int min, int max) {
