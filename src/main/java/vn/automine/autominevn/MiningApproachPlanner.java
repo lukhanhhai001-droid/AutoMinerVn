@@ -17,9 +17,6 @@ import java.util.Optional;
  * The player walks to that tile before mining with vanilla reach.
  */
 public final class MiningApproachPlanner {
-    private static final int HORIZONTAL_SEARCH_RADIUS = 2;
-    private static final int MIN_HORIZONTAL_MANHATTAN = 2;
-    private static final int MAX_HORIZONTAL_MANHATTAN = 2;
     // Stand beside the target at a reachable floor height; never stand on the target.
     private static final int[] FEET_Y_OFFSETS = {1, 0, -1};
 
@@ -52,14 +49,14 @@ public final class MiningApproachPlanner {
         Vec3d targetCenter = Vec3d.ofCenter(target);
         List<BlockPos> candidates = new ArrayList<>();
 
-        // Approach only from a side position exactly two horizontal blocks away.
+        // Approach only from a side position at the configured horizontal distance.
         // The tile directly on top of the target is deliberately never considered.
+        int configuredDistance = AutoMineVNConfig.miningDistance;
         for (int dy : FEET_Y_OFFSETS) {
-            for (int dx = -HORIZONTAL_SEARCH_RADIUS; dx <= HORIZONTAL_SEARCH_RADIUS; dx++) {
-                for (int dz = -HORIZONTAL_SEARCH_RADIUS; dz <= HORIZONTAL_SEARCH_RADIUS; dz++) {
+            for (int dx = -configuredDistance; dx <= configuredDistance; dx++) {
+                for (int dz = -configuredDistance; dz <= configuredDistance; dz++) {
                     int horizontalDistance = Math.abs(dx) + Math.abs(dz);
-                    if (horizontalDistance < MIN_HORIZONTAL_MANHATTAN
-                            || horizontalDistance > MAX_HORIZONTAL_MANHATTAN) continue;
+                    if (horizontalDistance != configuredDistance) continue;
 
                     BlockPos feet = target.add(dx, dy, dz);
                     if (!MiningSafetyScanner.isSafeWalkingPosition(world, feet)) continue;
@@ -72,8 +69,8 @@ public final class MiningApproachPlanner {
             }
         }
 
-        // Every candidate is exactly two horizontal blocks from the target;
-        // choose the reachable tile requiring the shortest safe walking route.
+        // Every candidate uses the configured horizontal distance; choose the
+        // reachable tile requiring the shortest safe walking route.
         candidates.sort(Comparator
             .comparingInt((BlockPos feet) -> manhattan(currentFeet, feet))
             .thenComparingInt(feet -> Math.abs(feet.getY() - currentFeet.getY())));
@@ -95,7 +92,7 @@ public final class MiningApproachPlanner {
         int horizontal = Math.abs(feet.getX() - target.getX())
             + Math.abs(feet.getZ() - target.getZ());
         int vertical = Math.abs(feet.getY() - target.getY());
-        if (horizontal != 2 || vertical > 1) return false;
+        if (horizontal != AutoMineVNConfig.miningDistance || vertical > 1) return false;
         double safeReach = Math.max(0.1, reach - 0.30);
         return eye.squaredDistanceTo(Vec3d.ofCenter(target)) <= safeReach * safeReach
             && hasExactLineOfSight(world, entity, eye, target, safeReach);
