@@ -28,8 +28,8 @@ public final class MiningMovementController {
     private static final int MOVEMENT_TIMEOUT_TICKS = 120;
     private static final double PROGRESS_EPSILON_SQUARED = 0.0025;
     private static final double WAYPOINT_CENTER_EPSILON_SQUARED = 0.025;
-    private static final float TURN_RATE_DEGREES = 12.0F;
-    private static final float MOVE_ALIGNMENT_DEGREES = 18.0F;
+    private static final float TURN_RATE_DEGREES = 24.0F;
+    private static final float MOVE_ALIGNMENT_DEGREES = 32.0F;
 
     public Result tick(MinecraftClient client, AreaSelection area, BlockPos target) {
         if (client == null || client.player == null || client.world == null
@@ -174,7 +174,9 @@ public final class MiningMovementController {
         client.player.setYaw(client.player.getYaw() + yawStep);
         client.player.setPitch(approachAngle(client.player.getPitch(), 0.0F, 4.0F));
 
-        // Do not walk while facing substantially away from the waypoint.
+        // Start steering sooner and allow a wider alignment window. The
+        // controller still follows one validated cardinal waypoint at a time,
+        // but no longer spends many ticks rotating in place for small errors.
         client.options.forwardKey.setPressed(Math.abs(yawDelta) <= movementAlignment);
         client.options.sprintKey.setPressed(false);
     }

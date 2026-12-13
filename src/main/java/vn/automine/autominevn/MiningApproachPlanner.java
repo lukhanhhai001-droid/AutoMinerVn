@@ -17,8 +17,8 @@ import java.util.Optional;
  * exact target block. Planning only: this class never moves the player.
  */
 public final class MiningApproachPlanner {
-    private static final int HORIZONTAL_SEARCH_RADIUS = 3;
-    private static final int MAX_HORIZONTAL_MANHATTAN = 4;
+    private static final int HORIZONTAL_SEARCH_RADIUS = 2;
+    private static final int MAX_HORIZONTAL_MANHATTAN = 2;
     private static final int[] FEET_Y_OFFSETS = {-1, 0, 1};
 
     private MiningApproachPlanner() {}
@@ -83,12 +83,15 @@ public final class MiningApproachPlanner {
             }
         }
 
-        // Prefer the closest reachable approach, then the one requiring the
-        // least vertical adjustment. Route planning is attempted in that order.
+        // The mining position must be genuinely close to the target. Prefer
+        // the smallest target offset first; among equally close positions,
+        // prefer the shortest trip from the player and the least elevation
+        // change. This prevents choosing a convenient but unnecessarily
+        // distant stand tile.
         candidates.sort(Comparator
-            .comparingInt((Candidate candidate) -> manhattan(currentFeet, candidate.feet()))
-            .thenComparingInt(candidate -> Math.abs(candidate.feet().getY() - currentFeet.getY()))
-            .thenComparingInt(candidate -> manhattan(candidate.feet(), target)));
+            .comparingInt((Candidate candidate) -> manhattan(candidate.feet(), target))
+            .thenComparingInt(candidate -> manhattan(currentFeet, candidate.feet()))
+            .thenComparingInt(candidate -> Math.abs(candidate.feet().getY() - currentFeet.getY())));
 
         for (Candidate candidate : candidates) {
             Optional<List<BlockPos>> route =
