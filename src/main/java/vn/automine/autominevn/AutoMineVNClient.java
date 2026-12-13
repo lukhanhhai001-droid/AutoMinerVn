@@ -50,6 +50,10 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static BlockPos breakingPos;
     // Temporary in-area block that physically occludes the current serpentine target.
     private static BlockPos occlusionTarget;
+    private static BlockPos occlusionPlanTarget;
+    private static int obstructionBlocksCleared;
+    private static final int MAX_ROUTE_OBSTRUCTION_BLOCKS = 2;
+    private static final double MAX_OBSTRUCTION_DISTANCE = 2.5;
     // If a support block cannot be mined, fall back to walking down for this position.
     private static BlockPos skippedDescentSupport;
     // Newly placed blocks inside the selected cuboid are queued ahead of the normal plan.
@@ -296,8 +300,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 || !client.world.getBlockState(pos).isAir()) return;
 
         if (pos.equals(occlusionTarget)) {
-            occlusionTarget = null;
-            resetBreaking(client);
+            completeOcclusionBlock(client, pos);
             return;
         }
         if (queuedNewBlocks.contains(pos)) {
@@ -385,6 +388,13 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
+        // Reset the obstruction-clear budget whenever the planned cell changes.
+        if (occlusionPlanTarget != null && !occlusionPlanTarget.equals(sessionTarget)) {
+            occlusionTarget = null;
+            occlusionPlanTarget = null;
+            obstructionBlocksCleared = 0;
+            resetBreaking(client);
+        }
         // If a temporary obstruction was removed or changed to air, resume the
         // original serpentine target immediately without advancing its progress.
         if (occlusionTarget != null && (occlusionTarget.equals(sessionTarget)
@@ -394,8 +404,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
             resetBreaking(client);
         }
         BlockPos newBlockTarget = newBlockTargets.peekFirst();
-        // A physical obstruction must be cleared before the newly queued block
-        // behind it can be reached. New blocks still preempt the normal plan.
+        // Detect the first solid block between the player and the current target.
+        // At most two nearby blocks inside the selected area are cleared per target.
+        if (occlusionTarget == null && newBlockTarget == null
+                && obstructionBlocksCleared < MAX_ROUTE_OBSTRUCTION_BLOCKS) {
+            queuePathObstruction(client, sessionTarget);
+        }
         boolean miningObstruction = occlusionTarget != null;
         boolean miningNewBlock = !miningObstruction && newBlockTarget != null;
         BlockPos target = miningObstruction ? occlusionTarget
@@ -418,7 +432,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (state.isAir()) {
             resetBreaking(client);
             if (miningObstruction) {
-                occlusionTarget = null;
+                completeOcclusionBlock(client, target);
                 return;
             }
             if (miningNewBlock) {
@@ -481,8 +495,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // Walk to the target's layer or mine the selected support block underfoot,
         // depending on the configured descent mode. Otherwise use a safe side approach.
         double reach = AutoMineVNConfig.effectiveReach(client.player.getBlockInteractionRange());
-        boolean atApproach = miningDescentBlock || MiningApproachPlanner.isApproachPosition(
-            client.world, client.player, feetBlock, target, client.player.getEyePos(), reach);
+        boolean atApproach = miningObstruction || miningDescentBlock
+            || MiningApproachPlanner.isApproachPosition(
+                client.world, client.player, feetBlock, target, client.player.getEyePos(), reach);
         if (!atApproach) {
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
             if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
@@ -598,7 +613,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             if (client.world.getBlockState(target).isAir()) {
                 resetBreaking(client);
                 if (miningObstruction) {
-                    occlusionTarget = null;
+                    completeOcclusionBlock(client, target);
                     return;
                 }
                 if (miningNewBlock) {
@@ -702,6 +717,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
     private static void clearPendingPickup() {
         occlusionTarget = null;
+        occlusionPlanTarget = null;
+        obstructionBlocksCleared = 0;
         skippedDescentSupport = null;
         newBlockTargets.clear();
         queuedNewBlocks.clear();
@@ -725,6 +742,53 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (client.world != null) discardInactiveNewTargets(client);
         if (!newBlockTargets.isEmpty()) return newBlockTargets.peekFirst();
         return SESSION.currentTarget();
+    }
+
+    /**
+     * Finds the first solid block between the player's eyes and the planned
+     * block. Only nearby blocks inside the selected cuboid may be cleared.
+     */
+    private static void queuePathObstruction(MinecraftClient client, BlockPos plannedTarget) {
+        if (client == null || client.player == null || client.world == null
+                || plannedTarget == null || !AREA.contains(plannedTarget)) return;
+
+        Vec3d eye = client.player.getEyePos();
+        Vec3d end = Vec3d.ofCenter(plannedTarget);
+        BlockHitResult hit = client.world.raycast(new net.minecraft.world.RaycastContext(
+            eye, end,
+            net.minecraft.world.RaycastContext.ShapeType.OUTLINE,
+            net.minecraft.world.RaycastContext.FluidHandling.NONE,
+            client.player));
+        if (hit.getType() != HitResult.Type.BLOCK
+                || hit.getBlockPos().equals(plannedTarget)) return;
+
+        BlockPos obstruction = hit.getBlockPos();
+        double maxReach = AutoMineVNConfig.effectiveReach(
+            client.player.getBlockInteractionRange());
+        double distanceSquared = eye.squaredDistanceTo(Vec3d.ofCenter(obstruction));
+        if (!AREA.contains(obstruction)
+                || distanceSquared > MAX_OBSTRUCTION_DISTANCE * MAX_OBSTRUCTION_DISTANCE
+                || distanceSquared > maxReach * maxReach) return;
+
+        BlockPos feet = client.player.getBlockPos();
+        if (obstruction.equals(feet) || obstruction.equals(feet.up())) return;
+        BlockState state = client.world.getBlockState(obstruction);
+        if (state.isAir() || !state.getFluidState().isEmpty()
+                || MiningSafetyScanner.inspectTarget(client.world, obstruction) != null) return;
+
+        occlusionTarget = obstruction.toImmutable();
+        occlusionPlanTarget = plannedTarget.toImmutable();
+        resetBreaking(client);
+    }
+
+    /** Completes a temporary path block without counting it as area progress. */
+    private static void completeOcclusionBlock(MinecraftClient client, BlockPos pos) {
+        if (pos != null && pos.equals(occlusionTarget)) {
+            occlusionTarget = null;
+            obstructionBlocksCleared = Math.min(
+                MAX_ROUTE_OBSTRUCTION_BLOCKS, obstructionBlocksCleared + 1);
+            resetBreaking(client);
+        }
     }
 
     private static void registerFailure(String reason, boolean affectsCurrentPlanTarget) {
