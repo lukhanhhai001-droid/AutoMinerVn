@@ -1,6 +1,6 @@
 # Auto MineVN
 
-**Auto MineVN** là mod Fabric phía client cho Minecraft Java **1.21.11**, hỗ trợ đào theo vùng B1–B2 bằng thao tác di chuyển và đào thông thường của Minecraft. Dự án hướng đến Fabric trên PC và launcher Android như Zalith Launcher.
+**Auto MineVN** là mod Fabric phía client cho Minecraft Java **1.21.11**, hỗ trợ đào ngẫu nhiên trong vùng hình hộp B1–B2 bằng thao tác di chuyển và đào thông thường của Minecraft. Dự án hướng đến Fabric trên PC và launcher Android như Zalith Launcher.
 
 ## Điều khiển
 
@@ -16,15 +16,15 @@ Mở **Mods → Auto MineVN → Configure** (cần Mod Menu tương thích) đ�
 
 ## Cách hoạt động
 
-1. Chọn hai góc B1 và B2 để tạo vùng hình hộp.
-2. Mod lập lộ trình zíc-zắc theo từng hàng, hoàn thành tầng hiện tại rồi mới chuyển xuống tầng kế tiếp.
-3. Khi đào, nhân vật chỉ đứng ở ô bên cạnh mục tiêu, cùng độ cao với block mục tiêu. Không chọn ô ngay phía trên mục tiêu và không đào block dưới chân để chuyển tầng.
-4. Khi sang tầng thấp, mod tìm đường tới một vị trí đứng an toàn bên cạnh block đầu tiên của tầng mới, sau đó tiếp tục lộ trình zíc-zắc.
-5. Nếu block mục tiêu bị che trên đường ngắm, mod kiểm tra nhiều mặt của block để tìm vật cản gần nhất. Có thể đào liên tiếp các block cản đường trong vùng B1–B2, trong tầm tương tác và theo giới hạn được đặt trong **Cài đặt**. Block mở đường không được tính vào tiến độ vùng đào.
+1. Chọn hai góc B1 và B2 để tạo vùng hình hộp. Mọi block mục tiêu đều phải nằm bên trong vùng này.
+2. Mod quét từng lớp từ trên xuống. Trong mỗi lớp, mod chọn ngẫu nhiên các block còn lại, ưu tiên các mục tiêu ở gần người chơi để hạn chế đi vòng xa.
+3. Khi lớp hiện tại đã được xử lý, mod chờ người chơi đứng vững trên lớp thấp hơn rồi đào cụm tối đa **3×3 block ngay dưới chân** để mở lối xuống. Cụm 3×3 được cắt theo ranh giới vùng B1–B2; không đào block nằm ngoài vùng.
+4. Sau khi mở lối, mod tiếp tục quét và đào ngẫu nhiên các block còn lại của lớp đó, rồi lặp lại cho đến hết vùng.
+5. Nếu block mục tiêu bị che trên đường ngắm, mod có thể kiểm tra nhiều mặt để tìm vật cản gần nhất. Vật cản chỉ được đào nếu nằm trong vùng B1–B2, trong tầm tương tác và theo giới hạn được đặt trong **Cài đặt**. Block mở đường không được tính vào tiến độ vùng đào.
 6. Mod chỉ bắt đầu đào mục tiêu khi tia ngắm vanilla xác nhận đúng block và block nằm trong tầm tương tác thực tế của người chơi/máy chủ.
 7. Mod chọn công cụ phù hợp trong 9 ô hotbar và giữ lại một phần độ bền dự phòng.
 8. Có thể bật/tắt nhặt vật phẩm. Tiến độ, tầng hiện tại và tọa độ mục tiêu được hiển thị trên HUD/action bar.
-9. Block mới xuất hiện trong vùng chọn có thể được ưu tiên xử lý trước lộ trình đang chạy.
+9. Block mới xuất hiện trong vùng chọn có thể được ưu tiên xử lý trước mục tiêu đang đào.
 
 ## Cài đặt trong game
 
@@ -32,24 +32,25 @@ Mở **Mods → Auto MineVN → Configure → Cài đặt**.
 
 | Tùy chọn | Mặc định | Phạm vi |
 |---|---:|---:|
-| Thời gian vẽ lại lộ trình | 15 giây | 5–60 giây |
+| Thời gian tính lại đường đi khi bị kẹt | 15 giây | 5–60 giây |
 | Tầm đào tối đa mong muốn | 4.5 block | 2.0–4.5 block |
 | Số block cản được đào cho mỗi mục tiêu | 6 block | 1–12 block |
-| Tầm tìm block cản lộ trình | 3.5 block | 2.0–4.5 block |
-| Tự đào block che lộ trình | Bật | Bật/Tắt |
+| Tầm tìm block cản | 3.5 block | 2.0–4.5 block |
+| Tự đào block che mục tiêu | Bật | Bật/Tắt |
 | Tự nhặt vật phẩm | Bật | Bật/Tắt |
 
-Khoảng cách đứng khi đào được cố định ở **1 block**: nhân vật đứng bên cạnh mục tiêu, cùng độ cao, không đứng trên mục tiêu. Tầm đào cấu hình không thể vượt quá tầm tương tác vanilla do trò chơi cung cấp.
+Khoảng cách đứng khi đào mục tiêu thông thường được cố định ở **1 block**: nhân vật đứng bên cạnh mục tiêu, không đứng trên mục tiêu. Tầm đào cấu hình không thể vượt quá tầm tương tác vanilla do trò chơi cung cấp.
 
 Các giá trị được lưu trong `config/autominevn.properties`.
 
 ## Xử lý lỗi và giới hạn an toàn
 
-- Khi đường đi bị chặn hoặc người chơi không tiến triển trong thời gian cấu hình, mod dừng di chuyển và tính lại lộ trình.
+- Khi đường đi bị chặn hoặc người chơi không tiến triển trong thời gian cấu hình, mod dừng di chuyển và tính lại đường đi.
 - Các lỗi tạm thời như hụt ngắm, máy chủ cập nhật chậm hoặc thao tác đào bị từ chối được thử lại sau khoảng nghỉ.
 - Mod không tự đặt block hỗ trợ.
+- Cụm 3×3 chuyển tầng và mọi mục tiêu đào đều bị giới hạn bởi vùng B1–B2.
 - Block cản chỉ được đào nếu nằm trong vùng B1–B2, không phải chất lỏng và không có dung nham nguy hiểm gần đó.
-- Thiếu công cụ phù hợp hoặc điều kiện đứng không an toàn có thể khiến mục tiêu được tạm hoãn/thử lại.
+- Thiếu công cụ phù hợp hoặc điều kiện đứng không an toàn có thể khiến mục tiêu được thử lại.
 - Giới hạn vùng chọn tối đa **1.000.000 block** để tránh chọn nhầm khu vực quá lớn.
 - Mod không mở rộng tầm đào, không dịch chuyển tức thời và không bỏ qua kiểm tra của máy chủ. Máy chủ có thể từ chối thao tác hoặc hạn chế hành vi của client mod.
 
@@ -80,4 +81,4 @@ gradle build
 
 JAR nằm trong `build/libs/`. GitHub Actions tự chạy build khi có commit lên nhánh `main`.
 
-> CI build thành công xác nhận mã nguồn biên dịch được; không thay thế cho kiểm thử gameplay trên launcher và máy chủ thực tế.
+> CI build thành công xác nhận mã nguồn biên dịch và các kiểm thử tự động vượt qua; không thay thế cho kiểm thử gameplay trên launcher và máy chủ thực tế.
