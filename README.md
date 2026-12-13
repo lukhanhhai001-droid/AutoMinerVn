@@ -19,8 +19,7 @@ Mở **Mods → Auto MineVN → Configure** (cần Mod Menu tương thích) đ�
 1. Chọn hai góc B1 và B2 để tạo vùng hình hộp.
 2. Mod lập lộ trình zíc-zắc theo từng hàng, ưu tiên hoàn thành tầng cao trước rồi chuyển dần xuống tầng thấp.
 3. Khi sang tầng thấp, có hai kiểu xuống tầng trong **Cài đặt**:
-   - **Đi bộ xuống đúng tầng:** tìm đường an toàn để người chơi xuống cao độ của tầng mục tiêu trước khi tiếp tục đào. Khi mục tiêu ở tầng thấp hơn, bộ tìm vị trí đứng không chọn ô đứng phía trên mục tiêu.
-   - **Đào block dưới chân:** nếu người chơi đang đứng trên block hỗ trợ thuộc vùng B1–B2 và tầng mục tiêu nằm thấp hơn, mod có thể đào block hỗ trợ ngay dưới chân để người chơi rơi xuống. Block hỗ trợ ngoài vùng chọn sẽ không bị đào; mod chuyển sang tìm đường đi bộ.
+   - **Tự đào block dưới chân khi chuyển tầng:** sau khi hoàn tất tầng hiện tại và mục tiêu kế tiếp nằm thấp hơn, nếu block hỗ trợ ngay dưới chân thuộc vùng B1–B2 và an toàn, mod đào đúng block đó để người chơi rơi xuống tầng kế tiếp rồi tiếp tục lộ trình. Nếu block hỗ trợ ngoài vùng chọn hoặc không an toàn, mod không phá block đó và chuyển sang tìm đường tiếp cận an toàn.
 4. Nếu block mục tiêu bị che bởi vật cản trực tiếp trên đường ngắm, mod có thể tự phá tối đa **2 block cản đường gần phía trước** để mở lối. Chỉ xử lý vật cản nằm trong vùng B1–B2, trong tầm đào vanilla và không có dung nham nguy hiểm gần đó. Block phá mở đường không được tính vào tiến độ vùng đào.
 5. Sau khi đến vị trí tiếp cận, mod chỉ đào khi tia ngắm vanilla xác nhận đúng block mục tiêu và block nằm trong tầm tương tác thực tế của người chơi/máy chủ.
 6. Mod chọn công cụ phù hợp trong 9 ô hotbar và giữ lại một phần độ bền dự phòng.
@@ -34,11 +33,9 @@ Các giá trị được lưu trong `config/autominevn.properties`.
 | Tùy chọn | Mặc định | Phạm vi |
 |---|---:|---:|
 | Thời gian vẽ lại lộ trình khi bị kẹt | 15 giây | 5–60 giây |
-| Khoảng cách đứng để đào | 2 block | 1–4 block |
 | Tầm đào tối đa mong muốn | 4.5 block | 2.0–4.5 block |
-| Kiểu xuống tầng | Đi bộ xuống đúng tầng | Đi bộ / Đào block dưới chân |
 
-Tầm đào cấu hình không thể vượt quá tầm tương tác vanilla do trò chơi cung cấp.
+Khoảng cách đứng khi đào được cố định ở **1 block**: nhân vật phải đứng ngay sau ô mục tiêu, đào block trước mặt và không được đi vượt lên trước lộ trình. Tầm đào cấu hình không thể vượt quá tầm tương tác vanilla do trò chơi cung cấp.
 
 ## Xử lý lỗi và giới hạn an toàn
 
