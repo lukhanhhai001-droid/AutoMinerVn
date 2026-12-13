@@ -281,6 +281,35 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
     }
 
+    /**
+     * Called only after the client world confirms a non-air block became air.
+     * Advance the matching route target immediately; drop pickup is independent
+     * and must never hold the mining route at the completed cell.
+     */
+    public static void onBlockRemoved(BlockPos pos) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (pos == null || client.world == null
+                || SESSION.state() != MiningSession.State.RUNNING
+                || !client.world.getBlockState(pos).isAir()) return;
+
+        if (pos.equals(occlusionTarget)) {
+            occlusionTarget = null;
+            resetBreaking(client);
+            return;
+        }
+        if (queuedNewBlocks.contains(pos)) {
+            finishNewBlockTarget(pos);
+            resetBreaking(client);
+            beginPickupWait(pos, false);
+            return;
+        }
+        if (pos.equals(SESSION.currentTarget())) {
+            resetBreaking(client);
+            SESSION.markCurrentMined();
+            beginPickupWait(pos, false);
+        }
+    }
+
     /** Scans a newly populated layer in small batches, highest Y first. */
     private static void scanPriorityLayer(MinecraftClient client) {
         if (!priorityLayerScanning || client.world == null || !AREA.isComplete()) return;
