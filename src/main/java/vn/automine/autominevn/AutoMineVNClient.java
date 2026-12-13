@@ -660,8 +660,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
         BlockState state = client.world.getBlockState(target);
         var shape = state.getOutlineShape(client.world, target);
         Box bounds = shape.getBoundingBox();
-        if (bounds.isEmpty()) bounds = state.getCollisionShape(client.world, target).getBoundingBox();
-        if (bounds.isEmpty()) return null;
+        if ((bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY || bounds.maxZ <= bounds.minZ)) bounds = state.getCollisionShape(client.world, target).getBoundingBox();
+        if ((bounds.maxX <= bounds.minX || bounds.maxY <= bounds.minY || bounds.maxZ <= bounds.minZ)) return null;
 
         double minX = target.getX() + bounds.minX + 0.001;
         double minY = target.getY() + bounds.minY + 0.001;
