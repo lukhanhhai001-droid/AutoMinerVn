@@ -53,7 +53,8 @@ public final class MiningApproachPlanner {
         // above that target: first reach its own Y level (or one below it).
         // Dig-down mode retains the normal candidate set because the client
         // may mine a selected support block underfoot before approaching.
-        int configuredDistance = AutoMineVNConfig.miningDistance;
+        // Fixed one-block approach: stop in the adjacent tile and mine the block in front.
+        final int configuredDistance = 1;
         int[] feetOffsets = target.getY() < currentFeet.getY()
                 && AutoMineVNConfig.descentMode == 0
             ? new int[] {0, -1} : FEET_Y_OFFSETS;
@@ -97,7 +98,7 @@ public final class MiningApproachPlanner {
         int horizontal = Math.abs(feet.getX() - target.getX())
             + Math.abs(feet.getZ() - target.getZ());
         int vertical = Math.abs(feet.getY() - target.getY());
-        if (horizontal != AutoMineVNConfig.miningDistance || vertical > 1) return false;
+        if (horizontal != 1 || vertical > 1) return false;
         double safeReach = Math.max(0.1, reach - 0.30);
         return eye.squaredDistanceTo(Vec3d.ofCenter(target)) <= safeReach * safeReach
             && hasExactLineOfSight(world, entity, eye, target, safeReach);
