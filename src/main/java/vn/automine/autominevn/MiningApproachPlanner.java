@@ -133,7 +133,8 @@ public final class MiningApproachPlanner {
                                               BlockPos target, Vec3d eye, double reach) {
         if (world == null || entity == null || feet == null || target == null || eye == null
                 || !Double.isFinite(reach) || reach <= 0
-                || !MiningSafetyScanner.isSafeWalkingPosition(world, feet)) return false;
+                || !MiningSafetyScanner.isSafeStandingPosition(
+                    world, feet, entity.isOnGround(), entity.getY())) return false;
         int horizontal = Math.abs(feet.getX() - target.getX())
             + Math.abs(feet.getZ() - target.getZ());
         int vertical = feet.getY() - target.getY();
