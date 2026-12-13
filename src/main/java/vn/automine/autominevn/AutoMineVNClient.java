@@ -420,14 +420,24 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (skippedDescentSupport != null && !skippedDescentSupport.equals(feetBlock.down())) {
             skippedDescentSupport = null;
         }
-        // Mine only the selected support block directly below a grounded player.
-        // If the floor is outside the selected area, the planner walks down instead.
+        long blocksPerLayer = ((long) AREA.maxX() - AREA.minX() + 1L)
+            * ((long) AREA.maxZ() - AREA.minZ() + 1L);
+        boolean enteringLowerLayer = !miningObstruction && !miningNewBlock
+            && target.equals(sessionTarget) && SESSION.completed() > 0
+            && blocksPerLayer > 0 && SESSION.completed() % blocksPerLayer == 0;
+        // At each lower-layer entry, approach the first target from directly
+        // above it. Once centered and grounded, mine that exact support block
+        // to drop one level; never mine a different block under the player.
+        boolean centeredOverFeet = Math.pow(feetBlock.getX() + 0.5 - client.player.getX(), 2)
+                + Math.pow(feetBlock.getZ() + 0.5 - client.player.getZ(), 2) <= 0.0100;
         boolean miningDescentBlock = !miningObstruction && !miningNewBlock
             && client.player.isOnGround()
-            && sessionTarget.getY() < feetBlock.getY()
             && AREA.contains(feetBlock.down())
             && !feetBlock.down().equals(skippedDescentSupport)
-            && !client.world.getBlockState(feetBlock.down()).isAir();
+            && !client.world.getBlockState(feetBlock.down()).isAir()
+            && (enteringLowerLayer
+                ? feetBlock.down().equals(sessionTarget) && centeredOverFeet
+                : sessionTarget.getY() < feetBlock.getY());
         if (miningDescentBlock) target = feetBlock.down();
         BlockState state = client.world.getBlockState(target);
         if (state.isAir()) {
@@ -500,12 +510,18 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // cell as the only allowed standing tile. Keep the existing free approach
         // planner for the first cell, priority blocks, obstructions and layer drops.
         BlockPos requiredRouteStand = null;
-        if (!miningObstruction && !miningNewBlock && !miningDescentBlock
+        if (!miningObstruction && !miningNewBlock
                 && target.equals(sessionTarget) && SESSION.completed() > 0) {
-            BlockPos previousRouteCell =
-                SerpentinePlanner.positionAt(AREA, SESSION.completed() - 1);
-            if (previousRouteCell != null && previousRouteCell.getY() == target.getY()) {
-                requiredRouteStand = previousRouteCell;
+            if (enteringLowerLayer) {
+                // The first block of a new layer is the descent support.
+                // Stand in the exact air cell above it, then mine straight down.
+                requiredRouteStand = target.up();
+            } else if (!miningDescentBlock) {
+                BlockPos previousRouteCell =
+                    SerpentinePlanner.positionAt(AREA, SESSION.completed() - 1);
+                if (previousRouteCell != null && previousRouteCell.getY() == target.getY()) {
+                    requiredRouteStand = previousRouteCell;
+                }
             }
         }
         boolean atApproach = miningObstruction || miningDescentBlock
@@ -639,8 +655,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     return;
                 }
                 if (miningDescentBlock) {
-                    // Keep the current plan target; after falling, plan again
-                    // from the lower floor. The support block is not plan progress.
+                    // A layer-entry support is the actual first target of the
+                    // new layer and must advance progress. Legacy support blocks
+                    // outside that exact target remain auxiliary descent blocks.
+                    if (target.equals(SESSION.currentTarget())) {
+                        SESSION.markCurrentMined();
+                    }
                     MOVEMENT.clear();
                     beginPickupWait(target, false);
                     return;
