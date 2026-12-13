@@ -470,9 +470,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (!atApproach) {
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
             if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
-                    || movement == MiningMovementController.Result.BLOCKED) {
+                    || movement == MiningMovementController.Result.BLOCKED
+                    || movement == MiningMovementController.Result.STUCK) {
                 MOVEMENT.stop(client);
-                registerFailure(movement == MiningMovementController.Result.STUCK\n                        ? "Đứng yên 15 giây; đang vẽ lại lộ trình"\n                        : "Không tìm được đường đến ô sát block mục tiêu",
+                registerFailure(movement == MiningMovementController.Result.STUCK
+                        ? "Đứng yên 15 giây; đang vẽ lại lộ trình"
+                        : "Không tìm được đường đến ô sát block mục tiêu",
                     !miningObstruction && !miningNewBlock);
             }
             return;
@@ -492,9 +495,12 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (blockHit == null && MOVEMENT.isApproaching(target)) {
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
             if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
-                    || movement == MiningMovementController.Result.BLOCKED) {
+                    || movement == MiningMovementController.Result.BLOCKED
+                    || movement == MiningMovementController.Result.STUCK) {
                 MOVEMENT.stop(client);
-                registerFailure(movement == MiningMovementController.Result.STUCK\n                        ? "Đứng yên 15 giây; đang vẽ lại lộ trình"\n                        : "Đường tới block bị chặn; đang tính lại hướng tiếp cận",
+                registerFailure(movement == MiningMovementController.Result.STUCK
+                        ? "Đứng yên 15 giây; đang vẽ lại lộ trình"
+                        : "Đường tới block bị chặn; đang tính lại hướng tiếp cận",
                     !miningObstruction && !miningNewBlock);
             }
             return;
