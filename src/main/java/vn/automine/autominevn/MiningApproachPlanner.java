@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Finds a safe standing tile two horizontal blocks away from the target block.
- * The player walks to that tile before mining with vanilla reach.
+ * Finds a safe cardinally adjacent standing tile one block from the target.
+ * The player must settle at the center of that tile before mining.
  */
 public final class MiningApproachPlanner {
     // Stand beside the target at a reachable floor height; never stand on the target.
