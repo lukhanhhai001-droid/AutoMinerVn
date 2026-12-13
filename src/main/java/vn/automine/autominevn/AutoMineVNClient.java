@@ -423,7 +423,6 @@ public final class AutoMineVNClient implements ClientModInitializer {
         // Mine only the selected support block directly below a grounded player.
         // If the floor is outside the selected area, the planner walks down instead.
         boolean miningDescentBlock = !miningObstruction && !miningNewBlock
-            && AutoMineVNConfig.descentMode == 1
             && client.player.isOnGround()
             && sessionTarget.getY() < feetBlock.getY()
             && AREA.contains(feetBlock.down())
