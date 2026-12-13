@@ -41,6 +41,9 @@ public final class AutoMineVNClient implements ClientModInitializer {
     private static final MiningSession SESSION = new MiningSession();
     private static int hudTicker;
     private static int waitForServerTicks;
+    // 100 client ticks without mining progress = five seconds.
+    private static int targetNoProgressTicks;
+    private static BlockPos noProgressTarget;
     private static int failureCooldownTicks;
     private static BlockPos pendingPickupPos;
     private static int pickupWaitTicks;
@@ -462,7 +465,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         }
         if (!ensureSuitableTool(client, state)) {
             resetBreaking(client);
-            registerFailure("Chưa có công cụ phù hợp còn đủ độ bền; sẽ tự thử lại", !miningNewBlock);
+            if (tickNoProgress(target)) deferStalledTarget(client, target, miningNewBlock);
             return;
         }
 
@@ -512,6 +515,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
 
         if (blockHit == null) {
             resetBreaking(client);
+            if (tickNoProgress(target)) deferStalledTarget(client, target, miningNewBlock);
             return;
         }
 
@@ -523,7 +527,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
             startedBreaking = client.interactionManager.attackBlock(target, side);
             waitForServerTicks = 0;
             if (!startedBreaking) {
-                registerFailure("Thao tác đào bị từ chối", !miningNewBlock);
+                if (tickNoProgress(target)) deferStalledTarget(client, target, miningNewBlock);
                 resetBreaking(client);
             }
             return;
@@ -532,6 +536,7 @@ public final class AutoMineVNClient implements ClientModInitializer {
         if (startedBreaking) {
             client.interactionManager.updateBlockBreakingProgress(target, side);
             waitForServerTicks++;
+            noProgressTarget = target.toImmutable();
             if (client.world.getBlockState(target).isAir()) {
                 resetBreaking(client);
                 if (occlusionTarget != null && target.equals(occlusionTarget)) {
@@ -545,9 +550,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
                     SESSION.markCurrentMined();
                 }
                 beginPickupWait(target, false);
-            } else if (waitForServerTicks >= SERVER_CONFIRM_TIMEOUT_TICKS) {
-                resetBreaking(client);
-                registerFailure("Chưa nhận xác nhận block từ máy chủ", !miningNewBlock);
+            } else if (waitForServerTicks >= 100) {
+                deferStalledTarget(client, target, miningNewBlock);
             }
         }
     }
@@ -707,6 +711,8 @@ public final class AutoMineVNClient implements ClientModInitializer {
         activeLayerY = AREA.isComplete() ? AREA.maxY() : 0;
         layerScanIndex = 0L;
         layerScanComplete = false;
+        noProgressTarget = null;
+        targetNoProgressTicks = 0;
         descendingLayer = false;
         descentCenter = null;
         SESSION.setCurrentTarget(null);
@@ -883,6 +889,35 @@ public final class AutoMineVNClient implements ClientModInitializer {
                 AutoMineVNConfig.maxRouteObstructionBlocks, obstructionBlocksCleared + 1);
             resetBreaking(client);
         }
+    }
+
+    private static boolean tickNoProgress(BlockPos target) {
+        if (target == null) return false;
+        if (!target.equals(noProgressTarget)) {
+            noProgressTarget = target.toImmutable();
+            targetNoProgressTicks = 0;
+        }
+        return ++targetNoProgressTicks >= 100;
+    }
+
+    /** Move a target that cannot be mined after five seconds to the back of its layer. */
+    private static void deferStalledTarget(MinecraftClient client, BlockPos target, boolean priorityTarget) {
+        if (target == null) return;
+        if (target.equals(occlusionTarget)) {
+            occlusionTarget = null;
+            occlusionPlanTarget = null;
+        } else if (priorityTarget) {
+            if (newBlockTargets.remove(target)) newBlockTargets.addLast(target.toImmutable());
+        } else {
+            layerTargets.add(target.toImmutable());
+            SESSION.setCurrentTarget(null);
+        }
+        resetBreaking(client);
+        noProgressTarget = null;
+        targetNoProgressTicks = 0;
+        failureCooldownTicks = 10;
+        if (client.player != null) client.player.sendMessage(Text.literal(
+            "Auto MineVN: Block không đào được sau 5 giây, chuyển sang block khác"), true);
     }
 
     private static void registerFailure(String reason, boolean affectsCurrentPlanTarget) {
