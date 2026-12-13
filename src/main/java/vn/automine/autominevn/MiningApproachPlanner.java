@@ -49,10 +49,15 @@ public final class MiningApproachPlanner {
         Vec3d targetCenter = Vec3d.ofCenter(target);
         List<BlockPos> candidates = new ArrayList<>();
 
-        // Approach only from a side position at the configured horizontal distance.
-        // The tile directly on top of the target is deliberately never considered.
+        // When walking down to a lower layer, never choose a standing tile
+        // above that target: first reach its own Y level (or one below it).
+        // Dig-down mode retains the normal candidate set because the client
+        // may mine a selected support block underfoot before approaching.
         int configuredDistance = AutoMineVNConfig.miningDistance;
-        for (int dy : FEET_Y_OFFSETS) {
+        int[] feetOffsets = target.getY() < currentFeet.getY()
+                && AutoMineVNConfig.descentMode == 0
+            ? new int[] {0, -1} : FEET_Y_OFFSETS;
+        for (int dy : feetOffsets) {
             for (int dx = -configuredDistance; dx <= configuredDistance; dx++) {
                 for (int dz = -configuredDistance; dz <= configuredDistance; dz++) {
                     int horizontalDistance = Math.abs(dx) + Math.abs(dz);
