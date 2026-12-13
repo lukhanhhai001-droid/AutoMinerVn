@@ -381,79 +381,85 @@ public final class AutoMineVNClient implements ClientModInitializer {
             return;
         }
 
-        // Aim at the center of the side face that faces the player.
-        // A point in the block center can be hidden by the block above when
-        // the view ray crosses the target's upper edge from an adjacent tile.
-        BlockPos playerBlock = client.player.getBlockPos();
-        double aimX = target.getX() + 0.5;
-        double aimZ = target.getZ() + 0.5;
-        if (playerBlock.getX() < target.getX()) {
-            aimX = target.getX() + 0.02;
-        } else if (playerBlock.getX() > target.getX()) {
-            aimX = target.getX() + 0.98;
-        } else if (playerBlock.getZ() < target.getZ()) {
-            aimZ = target.getZ() + 0.02;
-        } else if (playerBlock.getZ() > target.getZ()) {
-            aimZ = target.getZ() + 0.98;
-        }
-        // If the player is standing directly on the target, mine its top
-        // face instead of trying to path down to a same-height side position.
-        // The previous side-only check made the bot walk/idle forever here.
-        boolean standingAboveTarget = target.equals(feetBlock.down());
-        Vec3d center = new Vec3d(
-            aimX, standingAboveTarget ? target.getY() + 0.98 : target.getY() + 0.50, aimZ
-        );
-        // First test whether the target is already visible from the player's
-        // current position. Requiring an exact same-height adjacent tile here
-        // caused valid nearby/newly-placed blocks to remain selected forever.
-        // If the vanilla ray can reach the block, mine it from that face;
-        // otherwise use the existing safe movement planner to approach it.
-
-        Vec3d delta = center.subtract(client.player.getEyePos());
-        double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
-        float yaw = (float)(MathHelper.atan2(delta.z, delta.x) * (180.0 / Math.PI)) - 90.0F;
-        float pitch = (float)(-(MathHelper.atan2(delta.y, horizontal) * (180.0 / Math.PI)));
-        float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
-        float pitchDelta = MathHelper.wrapDegrees(pitch - client.player.getPitch());
-        client.player.setYaw(client.player.getYaw()
-            + MathHelper.clamp(yawDelta, -28.0F, 28.0F));
-        client.player.setPitch(client.player.getPitch()
-            + MathHelper.clamp(pitchDelta, -20.0F, 20.0F));
-
-        // Give the camera time to settle before checking the target ray.
-        // This avoids repeated failed mining attempts while turning.
-        if (Math.abs(yawDelta) > 1.5F || Math.abs(pitchDelta) > 1.5F) {
-            resetBreaking(client);
-            return;
-        }
-
-        // Raycast with the vanilla interaction reach; never extend block reach.
+        // First honor the player's current view: if the vanilla ray already
+        // hits the exact target, begin mining immediately without unnecessary
+        // camera movement.
         double reach = client.player.getBlockInteractionRange();
-        HitResult hit = client.player.raycast(reach, 1.0F, false);
-        if (!(hit instanceof BlockHitResult blockHit)) {
-            resetBreaking(client);
+        HitResult currentHit = client.player.raycast(reach, 1.0F, false);
+        BlockHitResult blockHit = currentHit instanceof BlockHitResult currentBlockHit
+                && currentBlockHit.getBlockPos().equals(target)
+            ? currentBlockHit : null;
+
+        // While following a route, do not rotate back toward the target every
+        // tick. That old behavior fought the movement controller's waypoint
+        // steering and caused the player to turn in place or oscillate.
+        if (blockHit == null && MOVEMENT.isApproaching(target)) {
             MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
             if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
                     || movement == MiningMovementController.Result.BLOCKED) {
                 MOVEMENT.stop(client);
-                registerFailure("Chưa tìm được đường đi an toàn tới block; sẽ tự tìm lại",
+                registerFailure("Đường tới block bị chặn; đang tính lại hướng tiếp cận",
                     !miningObstruction && !miningNewBlock);
             }
             return;
         }
-        if (!blockHit.getBlockPos().equals(target)) {
-            // Strict target-only mode: never switch the mining target to the
-            // block hit in front of it. Reposition to another safe side of the
-            // selected target and only break it after the vanilla ray hits it.
-            resetBreaking(client);
-            MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
-            if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
-                    || movement == MiningMovementController.Result.BLOCKED) {
-                MOVEMENT.stop(client);
-                registerFailure("Chưa tìm được đường đi tới đúng block mục tiêu; sẽ thử lại",
-                    !miningObstruction && !miningNewBlock);
+
+        if (blockHit == null) {
+            // Aim at the target's near face, then verify the exact block with
+            // the normal vanilla interaction ray. No other block is mined.
+            BlockPos playerBlock = client.player.getBlockPos();
+            double aimX = target.getX() + 0.5;
+            double aimZ = target.getZ() + 0.5;
+            if (playerBlock.getX() < target.getX()) {
+                aimX = target.getX() + 0.02;
+            } else if (playerBlock.getX() > target.getX()) {
+                aimX = target.getX() + 0.98;
+            } else if (playerBlock.getZ() < target.getZ()) {
+                aimZ = target.getZ() + 0.02;
+            } else if (playerBlock.getZ() > target.getZ()) {
+                aimZ = target.getZ() + 0.98;
             }
-            return;
+            boolean standingAboveTarget = target.equals(feetBlock.down());
+            Vec3d aimPoint = new Vec3d(
+                aimX,
+                standingAboveTarget ? target.getY() + 0.98 : target.getY() + 0.50,
+                aimZ
+            );
+
+            Vec3d delta = aimPoint.subtract(client.player.getEyePos());
+            double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+            float yaw = (float)(MathHelper.atan2(delta.z, delta.x)
+                * (180.0 / Math.PI)) - 90.0F;
+            float pitch = (float)(-(MathHelper.atan2(delta.y, horizontal)
+                * (180.0 / Math.PI)));
+            float yawDelta = MathHelper.wrapDegrees(yaw - client.player.getYaw());
+            float pitchDelta = MathHelper.wrapDegrees(pitch - client.player.getPitch());
+            client.player.setYaw(client.player.getYaw()
+                + MathHelper.clamp(yawDelta, -28.0F, 28.0F));
+            client.player.setPitch(client.player.getPitch()
+                + MathHelper.clamp(pitchDelta, -20.0F, 20.0F));
+
+            // Let the camera settle before testing the ray again.
+            if (Math.abs(yawDelta) > 1.5F || Math.abs(pitchDelta) > 1.5F) {
+                resetBreaking(client);
+                return;
+            }
+
+            HitResult aimedHit = client.player.raycast(reach, 1.0F, false);
+            if (aimedHit instanceof BlockHitResult aimedBlockHit
+                    && aimedBlockHit.getBlockPos().equals(target)) {
+                blockHit = aimedBlockHit;
+            } else {
+                resetBreaking(client);
+                MiningMovementController.Result movement = MOVEMENT.tick(client, AREA, target);
+                if (movement == MiningMovementController.Result.NO_SAFE_ROUTE
+                        || movement == MiningMovementController.Result.BLOCKED) {
+                    MOVEMENT.stop(client);
+                    registerFailure("Chưa tìm được vị trí an toàn nhìn thấy đúng block mục tiêu",
+                        !miningObstruction && !miningNewBlock);
+                }
+                return;
+            }
         }
 
         // We have a direct vanilla hit on the selected target: stop any
