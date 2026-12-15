@@ -1,7 +1,8 @@
-name: Build AutoMinerVn Vietnamese Baritone
+name: Build AutoMineVN Vietnamese Baritone
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,15 +21,19 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - name: Remove experimental Meteor settings mixin
+        run: python3 patches/fix_meteor_mixins.py
       - name: Apply Vietnamese localization and build
         run: |
           python3 patches/vi_localize.py
           cd baritone
           chmod +x gradlew
-          ./gradlew build -Pmod_version="1.21.11-vietnamese"
+          ./gradlew clean build -Pmod_version="1.21.11-vietnamese"
+      - name: Verify built JAR has no broken Meteor settings mixin
+        run: python3 patches/verify_meteor_mixins.py
       - name: Upload JAR artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: AutoMinerVn-1.21.11-VietHoa
+          name: AutoMineVN-1.21.11-VietHoa
           path: baritone/dist/*.jar
           if-no-files-found: error
