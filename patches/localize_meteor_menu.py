@@ -41,6 +41,7 @@ if marker not in settings:
 
 helpers = r'''
     // Vietnamese display-only localization. Baritone setting IDs and behavior remain unchanged.
+    private static final Map<String, String> VN_NAMES = new HashMap<>();
     private static final Map<String, String> VN_WORDS = new HashMap<>();
     private static final Map<String, String> VN_DESCRIPTIONS = new HashMap<>();
 
