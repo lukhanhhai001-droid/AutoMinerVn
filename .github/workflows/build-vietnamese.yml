@@ -31,9 +31,32 @@ jobs:
           ./gradlew clean build -Pmod_version="1.21.11-vietnamese"
       - name: Verify built JAR has no broken Meteor settings mixin
         run: python3 patches/verify_meteor_mixins.py
-      - name: Upload JAR artifacts
+      - name: Package one Fabric JAR for Meteor integration
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          mapfile -t candidates < <(find baritone/dist -maxdepth 1 -type f -name 'baritone-api-fabric-*-vietnamese.jar')
+          if [ "${#candidates[@]}" -ne 1 ]; then
+            echo "Expected exactly one Fabric API JAR, found ${#candidates[@]}"
+            printf '%s\n' "${candidates[@]}"
+            exit 1
+          fi
+          cp "${candidates[0]}" release/AutoMineVN-1.21.11-VietHoa.jar
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          jar = Path("release/AutoMineVN-1.21.11-VietHoa.jar")
+          with zipfile.ZipFile(jar) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt JAR entry: {bad}")
+              if "fabric.mod.json" not in z.namelist():
+                  raise SystemExit("Missing fabric.mod.json")
+          print(f"Verified single Fabric mod JAR: {jar} ({jar.stat().st_size} bytes)")
+          PY
+      - name: Upload one AutoMineVN JAR
         uses: actions/upload-artifact@v4
         with:
           name: AutoMineVN-1.21.11-VietHoa
-          path: baritone/dist/*.jar
+          path: release/AutoMineVN-1.21.11-VietHoa.jar
           if-no-files-found: error
