@@ -75,3 +75,5 @@ jobs:
           if-no-files-found: error
 
 # Trigger build for the Vietnamese Meteor menu patch.
+
+# Rebuild after expanding Vietnamese localization across Meteor GUI.
