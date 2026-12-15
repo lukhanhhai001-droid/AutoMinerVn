@@ -311,6 +311,85 @@ public final class Vietnamese {
         Map.entry("AutoMine", "Tự đào"), Map.entry("Baritone", "Baritone")
     );
 
+
+    // Translate descriptions shown by modules, settings and tooltips.
+    public static String translateDescription(String input) {
+        if (input == null || input.isEmpty()) return input;
+        String exact = EXACT.get(input);
+        if (exact != null) return exact;
+        String out = input;
+        String[][] phrases = {
+            {"Allows you to ", "Cho phép bạn "}, {"Allows ", "Cho phép "},
+            {"Prevents ", "Ngăn "}, {"Automatically ", "Tự động "},
+            {"Automatically", "Tự động"}, {"Disables ", "Tắt "},
+            {"Enables ", "Bật "}, {"Changes ", "Thay đổi "},
+            {"Renders ", "Hiển thị "}, {"Displays ", "Hiển thị "},
+            {"Highlights ", "Làm nổi bật "}, {"Highlights", "Làm nổi bật"},
+            {"When enabled, ", "Khi bật, "}, {"When disabled, ", "Khi tắt, "},
+            {"The ", ""}, {"This ", ""}, {"your ", "của bạn "},
+            {"you ", "bạn "}, {"You ", "Bạn "}, {"is ", "là "},
+            {"are ", "là "}, {"will ", "sẽ "}, {"can ", "có thể "},
+            {"cannot ", "không thể "}, {"with ", "với "}, {"without ", "không có "},
+            {"while ", "trong khi "}, {"before ", "trước khi "}, {"after ", "sau khi "},
+            {"above ", "phía trên "}, {"below ", "phía dưới "}, {"near ", "gần "},
+            {"all ", "tất cả "}, {"other ", "khác "}, {"entities", "thực thể"},
+            {"entity", "thực thể"}, {"players", "người chơi"}, {"player", "người chơi"},
+            {" mobs", " sinh vật"}, {"mob ", "sinh vật "}, {"blocks", "khối"},
+            {"block", "khối"}, {"items", "vật phẩm"}, {"item", "vật phẩm"},
+            {"inventory", "túi đồ"}, {"health", "máu"}, {"damage", "sát thương"},
+            {"attack", "tấn công"}, {"attacks", "các đòn tấn công"},
+            {"movement", "di chuyển"}, {"move", "di chuyển"}, {"moves", "di chuyển"},
+            {"speed", "tốc độ"}, {"range", "phạm vi"}, {"distance", "khoảng cách"},
+            {"time", "thời gian"}, {"delay", "độ trễ"}, {"keybind", "phím tắt"},
+            {"key", "phím"}, {"click", "nhấp chuột"}, {"right click", "nhấp chuột phải"},
+            {"left click", "nhấp chuột trái"}, {"screen", "màn hình"},
+            {"world", "thế giới"}, {"chunk", "chunk"}, {"chunks", "chunk"},
+            {"render", "hiển thị"}, {"rendering", "việc hiển thị"},
+            {"sound", "âm thanh"}, {"sounds", "âm thanh"}, {"chat", "trò chuyện"},
+            {"message", "tin nhắn"}, {"messages", "tin nhắn"},
+            {"automatically", "tự động"}, {"automatic", "tự động"},
+            {"toggle", "bật/tắt"}, {"enabled", "được bật"}, {"disabled", "bị tắt"},
+            {"enable", "bật"}, {"disable", "tắt"}, {"setting", "cài đặt"},
+            {"settings", "các cài đặt"}, {"module", "chức năng"},
+            {"modules", "các chức năng"}, {"friend", "bạn bè"}, {"friends", "bạn bè"},
+            {"enemy", "đối thủ"}, {"enemies", "đối thủ"}, {"target", "mục tiêu"},
+            {"targets", "các mục tiêu"}, {"visible", "có thể nhìn thấy"},
+            {"invisible", "vô hình"}, {"distance", "khoảng cách"},
+            {"maximum", "tối đa"}, {"minimum", "tối thiểu"}, {"max", "tối đa"},
+            {"min", "tối thiểu"}, {"default", "mặc định"}, {"value", "giá trị"},
+            {"color", "màu sắc"}, {"size", "kích thước"}, {"position", "vị trí"},
+            {"location", "vị trí"}, {"direction", "hướng"}, {"rotation", "xoay"},
+            {"angle", "góc"}, {"horizontal", "theo chiều ngang"},
+            {"vertical", "theo chiều dọc"}, {"on ground", "trên mặt đất"},
+            {"in water", "trong nước"}, {"lava", "dung nham"}, {"water", "nước"},
+            {"fire", "lửa"}, {"explosion", "vụ nổ"}, {"explosions", "các vụ nổ"},
+            {"projectile", "vật thể bay"}, {"projectiles", "các vật thể bay"},
+            {"potion effect", "hiệu ứng thuốc"}, {"effect", "hiệu ứng"},
+            {"effects", "các hiệu ứng"}, {"armor", "giáp"}, {"weapon", "vũ khí"},
+            {"tool", "công cụ"}, {"tools", "công cụ"}, {"durability", "độ bền"},
+            {"block breaking", "phá khối"}, {"placing blocks", "đặt khối"},
+            {"mining", "đào khối"}, {"mine", "đào"}, {"place", "đặt"},
+            {"break", "phá"}, {"jump", "nhảy"}, {"sprint", "chạy nhanh"},
+            {"sneak", "đi cúi"}, {"fall", "rơi"}, {"falling", "đang rơi"},
+            {"fall damage", "sát thương khi rơi"}, {"timer", "bộ đếm thời gian"},
+            {"tick", "tick"}, {"ticks", "tick"}, {"per second", "mỗi giây"},
+            {"every", "mỗi"}, {"only", "chỉ"}, {"if ", "nếu "},
+            {"when ", "khi "}, {"for ", "cho "}, {"from ", "từ "},
+            {"to ", "đến "}, {"into ", "vào "}, {"through ", "xuyên qua "},
+            {"around ", "xung quanh "}, {"using ", "sử dụng "}, {"use ", "dùng "},
+            {"show ", "hiển thị "}, {"hide ", "ẩn "}, {"prevent ", "ngăn "},
+            {"ignore ", "bỏ qua "}, {"list", "danh sách"}, {"search", "tìm kiếm"},
+            {"automatic", "tự động"}, {"random", "ngẫu nhiên"},
+            {"nearby", "ở gần"}, {"closest", "gần nhất"}, {"nearest", "gần nhất"},
+            {"selected", "đã chọn"}, {"current", "hiện tại"}, {"last", "cuối cùng"},
+            {"first", "đầu tiên"}, {"new", "mới"}, {"old", "cũ"},
+            {"true", "đúng"}, {"false", "sai"}, {"none", "không"},
+            {"left", "trái"}, {"right", "phải"}, {"top", "trên"}, {"bottom", "dưới"}
+        };
+        for (String[] pair : phrases) out = out.replace(pair[0], pair[1]);
+        return out;
+    }
+
     public static String translate(String input) {
         if (input == null || input.isEmpty()) return input;
         String exact = EXACT.get(input);
@@ -343,6 +422,32 @@ patch_file(
     "super(meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(text), title);",
     "nhãn giao diện"
 )
+
+patch_file(
+    "src/main/java/meteordevelopment/meteorclient/systems/modules/Module.java",
+    "this.title = Utils.nameToTitle(name);\\n        this.description = description;",
+    "this.title = meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(Utils.nameToTitle(name));\\n        this.description = meteordevelopment.meteorclient.utils.misc.Vietnamese.translateDescription(description);",
+    "tên và mô tả toàn bộ module"
+)
+patch_file(
+    "src/main/java/meteordevelopment/meteorclient/settings/Setting.java",
+    "this.title = Utils.nameToTitle(name);\\n        this.description = description;",
+    "this.title = meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(Utils.nameToTitle(name));\\n        this.description = meteordevelopment.meteorclient.utils.misc.Vietnamese.translateDescription(description);",
+    "tên và mô tả toàn bộ cài đặt"
+)
+patch_file(
+    "src/main/java/meteordevelopment/meteorclient/gui/widgets/WTooltip.java",
+    "this.text = text;",
+    "this.text = meteordevelopment.meteorclient.utils.misc.Vietnamese.translateDescription(text);",
+    "tooltip toàn giao diện"
+)
+patch_file(
+    "src/main/java/meteordevelopment/meteorclient/gui/widgets/WLabel.java",
+    "this.text = text;",
+    "this.text = meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(text);",
+    "nhãn toàn giao diện"
+)
+
 patch_file(
     "src/main/java/meteordevelopment/meteorclient/gui/themes/meteor/widgets/WMeteorModule.java",
     "this.title = title;\n        this.tooltip = module.description;",
