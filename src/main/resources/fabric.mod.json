@@ -3,20 +3,12 @@
   "id": "autominevn",
   "version": "${version}",
   "name": "Auto MineVN",
-  "description": "A client-side area planning and mining-assistance mod for Minecraft Java 1.21.11.",
-  "authors": [
-    "AutoMineVN"
-  ],
+  "description": "Auto MineVN - clean starting point for a new client-side mod.",
+  "authors": ["AutoMineVN"],
   "environment": "client",
-  "mixins": [
-    "autominevn.mixins.json"
-  ],
   "entrypoints": {
     "client": [
       "vn.automine.autominevn.AutoMineVNClient"
-    ],
-    "modmenu": [
-      "vn.automine.autominevn.AutoMineVNModMenu"
     ]
   },
   "depends": {
@@ -24,8 +16,5 @@
     "minecraft": "1.21.11",
     "java": ">=21",
     "fabric-api": "*"
-  },
-  "suggests": {
-    "modmenu": "*"
   }
 }
