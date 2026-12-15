@@ -423,20 +423,18 @@ patch_file(
     "nhãn giao diện"
 )
 
-patch_file(
-    "src/main/java/meteordevelopment/meteorclient/systems/modules/Module.java",
-    """this.title = Utils.nameToTitle(name);
-        this.description = description;""",
-    """this.title = meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(Utils.nameToTitle(name));
-        this.description = meteordevelopment.meteorclient.utils.misc.Vietnamese.translateDescription(description);""",
-    "tên và mô tả toàn bộ module"
-)
-patch_file(
-    "src/main/java/meteordevelopment/meteorclient/settings/Setting.java",
-    "this.title = Utils.nameToTitle(name);\\n        this.description = description;",
-    "this.title = meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(Utils.nameToTitle(name));\\n        this.description = meteordevelopment.meteorclient.utils.misc.Vietnamese.translateDescription(description);",
-    "tên và mô tả toàn bộ cài đặt"
-)
+
+for relative, label in [
+    ("src/main/java/meteordevelopment/meteorclient/systems/modules/Module.java", "module"),
+    ("src/main/java/meteordevelopment/meteorclient/settings/Setting.java", "setting"),
+]:
+    patch_file(relative, "this.title = Utils.nameToTitle(name);",
+               "this.title = meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(Utils.nameToTitle(name));",
+               "tên " + label)
+    patch_file(relative, "this.description = description;",
+               "this.description = meteordevelopment.meteorclient.utils.misc.Vietnamese.translateDescription(description);",
+               "mô tả " + label)
+
 patch_file(
     "src/main/java/meteordevelopment/meteorclient/gui/widgets/WTooltip.java",
     "this.text = text;",
