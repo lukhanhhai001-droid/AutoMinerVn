@@ -1,0 +1,4 @@
+[submodule "baritone"]
+	path = baritone
+	url = https://github.com/duckesteles/baritone-1.21.11.git
+	branch = 1.21.11
