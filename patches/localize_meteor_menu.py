@@ -180,6 +180,200 @@ if old not in manager:
 manager = manager.replace(old, 'return "AutoMineVN";', 1)
 
 
+
+
+# Translate Meteor's core GUI labels and module/category titles at the display layer.
+gui_dir = root / "src/main/java/meteordevelopment/meteorclient/utils/misc"
+gui_dir.mkdir(parents=True, exist_ok=True)
+gui_path = gui_dir / "Vietnamese.java"
+gui_source = r'''package meteordevelopment.meteorclient.utils.misc;
+
+import java.util.Locale;
+import java.util.Map;
+
+public final class Vietnamese {
+    private Vietnamese() {}
+
+    private static final Map<String, String> EXACT = Map.ofEntries(
+        Map.entry("Modules", "Chức năng"),
+        Map.entry("Settings", "Cài đặt"),
+        Map.entry("Search", "Tìm kiếm"),
+        Map.entry("Favorites", "Yêu thích"),
+        Map.entry("Bind", "Phím tắt"),
+        Map.entry("Active", "Đang bật"),
+        Map.entry("Reset", "Đặt lại"),
+        Map.entry("Copy config", "Sao chép cấu hình"),
+        Map.entry("Paste config", "Dán cấu hình"),
+        Map.entry("From: ", "Nguồn: "),
+        Map.entry("Bind: ", "Phím: "),
+        Map.entry("Toggle on bind release: ", "Bật/tắt khi nhả phím: "),
+        Map.entry("Chat Feedback: ", "Thông báo trong chat: "),
+        Map.entry("Active: ", "Trạng thái: "),
+        Map.entry("Left click - Toggle module", "Chuột trái - Bật/tắt chức năng"),
+        Map.entry("Right click - Open module settings", "Chuột phải - Mở cài đặt chức năng"),
+        Map.entry("Module copied!", "Đã sao chép chức năng!"),
+        Map.entry("The settings for this module are now in your clipboard.", "Cài đặt của chức năng đã được sao chép."),
+        Map.entry("You can also copy settings using Ctrl+C.", "Bạn cũng có thể sao chép cài đặt bằng Ctrl+C."),
+        Map.entry("Settings can be imported using Ctrl+V or the paste button.", "Có thể nhập cài đặt bằng Ctrl+V hoặc nút Dán."),
+        Map.entry("Favorites", "Yêu thích"),
+        Map.entry("Combat", "Chiến đấu"),
+        Map.entry("Movement", "Di chuyển"),
+        Map.entry("Player", "Người chơi"),
+        Map.entry("Render", "Hiển thị"),
+        Map.entry("World", "Thế giới"),
+        Map.entry("Misc", "Khác"),
+        Map.entry("Exploits", "Khai thác"),
+        Map.entry("Chat", "Trò chuyện"),
+        Map.entry("Client", "Ứng dụng"),
+        Map.entry("Info", "Thông tin"),
+        Map.entry("Left", "Trái"),
+        Map.entry("Right", "Phải"),
+        Map.entry("Top", "Trên"),
+        Map.entry("Bottom", "Dưới"),
+        Map.entry("General", "Chung"),
+        Map.entry("Basic", "Cơ bản"),
+        Map.entry("Advanced", "Nâng cao"),
+        Map.entry("On", "Bật"),
+        Map.entry("Off", "Tắt"),
+        Map.entry("True", "Đúng"),
+        Map.entry("False", "Sai"),
+        Map.entry("None", "Không"),
+        Map.entry("Default", "Mặc định"),
+        Map.entry("Enabled", "Đã bật"),
+        Map.entry("Disabled", "Đã tắt"),
+        Map.entry("Save", "Lưu"),
+        Map.entry("Load", "Tải"),
+        Map.entry("Cancel", "Hủy"),
+        Map.entry("Done", "Xong"),
+        Map.entry("Back", "Quay lại"),
+        Map.entry("Add", "Thêm"),
+        Map.entry("Remove", "Xóa"),
+        Map.entry("Clear", "Xóa hết"),
+        Map.entry("Name", "Tên"),
+        Map.entry("Description", "Mô tả"),
+        Map.entry("Search...", "Tìm kiếm...")
+    );
+
+    private static final Map<String, String> WORDS = Map.ofEntries(
+        Map.entry("Auto", "Tự động"), Map.entry("Totem", "Totem"),
+        Map.entry("Crystal", "Pha lê"), Map.entry("Aura", "Hào quang"),
+        Map.entry("Kill", "Hạ gục"), Map.entry("Aura", "Hào quang"),
+        Map.entry("Aim", "Ngắm"), Map.entry("Bot", "Tự động"),
+        Map.entry("Anti", "Chống"), Map.entry("Knockback", "Đẩy lùi"),
+        Map.entry("Velocity", "Vận tốc"), Map.entry("Flight", "Bay"),
+        Map.entry("Fly", "Bay"), Map.entry("Speed", "Tốc độ"),
+        Map.entry("Sprint", "Chạy nhanh"), Map.entry("Step", "Bước cao"),
+        Map.entry("Jesus", "Đi trên nước"), Map.entry("No", "Không"),
+        Map.entry("Fall", "Rơi"), Map.entry("Damage", "Sát thương"),
+        Map.entry("Freecam", "Camera tự do"), Map.entry("Camera", "Camera"),
+        Map.entry("ESP", "ESP"), Map.entry("Tracers", "Đường chỉ"),
+        Map.entry("Nametags", "Tên người chơi"), Map.entry("Storage", "Kho chứa"),
+        Map.entry("Finder", "Tìm kiếm"), Map.entry("Search", "Tìm kiếm"),
+        Map.entry("Fullbright", "Sáng tối đa"), Map.entry("Brightness", "Độ sáng"),
+        Map.entry("Zoom", "Thu phóng"), Map.entry("Logout", "Đăng xuất"),
+        Map.entry("AutoLog", "Tự thoát"), Map.entry("Reconnect", "Kết nối lại"),
+        Map.entry("Packet", "Gói tin"), Map.entry("Blink", "Dịch chuyển"),
+        Map.entry("Timer", "Bộ đếm thời gian"), Map.entry("Fast", "Nhanh"),
+        Map.entry("Place", "Đặt"), Map.entry("Break", "Phá"),
+        Map.entry("Mine", "Đào"), Map.entry("Builder", "Xây dựng"),
+        Map.entry("Scaffold", "Bắc cầu"), Map.entry("Tower", "Dựng tháp"),
+        Map.entry("Nuker", "Phá khối diện rộng"), Map.entry("Surround", "Bao quanh"),
+        Map.entry("Hole", "Hố"), Map.entry("Tunnel", "Đường hầm"),
+        Map.entry("Highway", "Đường lớn"), Map.entry("Path", "Đường đi"),
+        Map.entry("Finder", "Bộ tìm"), Map.entry("Notifier", "Thông báo"),
+        Map.entry("Logger", "Ghi nhật ký"), Map.entry("Recorder", "Ghi hình"),
+        Map.entry("Player", "Người chơi"), Map.entry("Entity", "Thực thể"),
+        Map.entry("Mob", "Sinh vật"), Map.entry("Animal", "Động vật"),
+        Map.entry("Projectile", "Vật thể bay"), Map.entry("Reach", "Tầm với"),
+        Map.entry("Interaction", "Tương tác"), Map.entry("Range", "Phạm vi"),
+        Map.entry("Inventory", "Túi đồ"), Map.entry("Cleaner", "Dọn dẹp"),
+        Map.entry("Sorter", "Sắp xếp"), Map.entry("AutoEat", "Tự ăn"),
+        Map.entry("AntiHunger", "Chống đói"), Map.entry("NoSlow", "Không chậm"),
+        Map.entry("NoFall", "Không sát thương rơi"), Map.entry("SafeWalk", "Đi an toàn"),
+        Map.entry("Swing", "Vung tay"), Map.entry("Hand", "Tay"),
+        Map.entry("Animation", "Hoạt ảnh"), Map.entry("Particles", "Hạt hiệu ứng"),
+        Map.entry("Weather", "Thời tiết"), Map.entry("Time", "Thời gian"),
+        Map.entry("World", "Thế giới"), Map.entry("Border", "Ranh giới"),
+        Map.entry("Chunk", "Chunk"), Map.entry("Overlay", "Lớp phủ"),
+        Map.entry("HUD", "HUD"), Map.entry("Editor", "Chỉnh sửa"),
+        Map.entry("Config", "Cấu hình"), Map.entry("Profile", "Hồ sơ"),
+        Map.entry("Macro", "Macro"), Map.entry("Friend", "Bạn bè"),
+        Map.entry("Waypoint", "Điểm mốc"), Map.entry("Discord", "Discord"),
+        Map.entry("Streamer", "Livestream"), Map.entry("Notifier", "Thông báo"),
+        Map.entry("Chat", "Trò chuyện"), Map.entry("Commands", "Lệnh"),
+        Map.entry("Command", "Lệnh"), Map.entry("Toggle", "Bật/tắt"),
+        Map.entry("Module", "Chức năng"), Map.entry("Modules", "Chức năng"),
+        Map.entry("Settings", "Cài đặt"), Map.entry("Setting", "Cài đặt"),
+        Map.entry("Render", "Hiển thị"), Map.entry("Sound", "Âm thanh"),
+        Map.entry("Music", "Nhạc"), Map.entry("Light", "Ánh sáng"),
+        Map.entry("Block", "Khối"), Map.entry("Blocks", "Khối"),
+        Map.entry("Item", "Vật phẩm"), Map.entry("Items", "Vật phẩm"),
+        Map.entry("AutoMine", "Tự đào"), Map.entry("Baritone", "Baritone")
+    );
+
+    public static String translate(String input) {
+        if (input == null || input.isEmpty()) return input;
+        String exact = EXACT.get(input);
+        if (exact != null) return exact;
+        String[] words = input.split("(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[_\\\\s-]+");
+        StringBuilder out = new StringBuilder();
+        for (String word : words) {
+            if (word.isEmpty()) continue;
+            String translated = WORDS.get(word);
+            if (translated == null) translated = word;
+            if (out.length() > 0) out.append(' ');
+            out.append(translated);
+        }
+        return out.toString();
+    }
+}
+'''
+gui_path.write_text(gui_source, encoding="utf-8")
+
+def patch_file(relative, old, new, label):
+    path = root / relative
+    source = path.read_text(encoding="utf-8")
+    if old not in source:
+        raise SystemExit(f"Không tìm thấy điểm vá {label}: {relative}")
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+
+patch_file(
+    "src/main/java/meteordevelopment/meteorclient/gui/themes/meteor/widgets/WMeteorLabel.java",
+    "super(text, title);",
+    "super(meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(text), title);",
+    "nhãn giao diện"
+)
+patch_file(
+    "src/main/java/meteordevelopment/meteorclient/gui/themes/meteor/widgets/WMeteorModule.java",
+    "this.title = title;\n        this.tooltip = module.description;",
+    "this.title = meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(title);\n        this.tooltip = module.description;",
+    "tên module"
+)
+patch_file(
+    "src/main/java/meteordevelopment/meteorclient/gui/themes/meteor/widgets/WMeteorWindow.java",
+    "super(icon, title);",
+    "super(icon, meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(title));",
+    "tiêu đề cửa sổ"
+)
+patch_file(
+    "src/main/java/meteordevelopment/meteorclient/gui/themes/meteor/widgets/WMeteorSection.java",
+    "super(title, expanded, headerWidget);",
+    "super(meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(title), expanded, headerWidget);",
+    "tiêu đề nhóm"
+)
+patch_file(
+    "src/main/java/meteordevelopment/meteorclient/gui/tabs/Tab.java",
+    "this.name = name;",
+    "this.name = meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(name);",
+    "tên tab"
+)
+patch_file(
+    "src/main/java/meteordevelopment/meteorclient/gui/screens/ModulesScreen.java",
+    "WWindow w = theme.window(category.name);",
+    "WWindow w = theme.window(meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(category.name));",
+    "danh mục module"
+)
+
 # Extend Meteor's custom font atlas with Vietnamese Unicode blocks.
 old_chars = """            STBTTPackedchar.create(128), // Latin Extended-A
             STBTTPackedchar.create(144), // Greek and Coptic
