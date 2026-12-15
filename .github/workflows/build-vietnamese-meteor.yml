@@ -73,3 +73,5 @@ jobs:
           name: AutoMineVN-Meteor-1.21.11-VietHoa
           path: release/AutoMineVN-Meteor-1.21.11-VietHoa.jar
           if-no-files-found: error
+
+# Trigger build for the Vietnamese Meteor menu patch.
