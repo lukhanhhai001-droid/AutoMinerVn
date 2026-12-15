@@ -4,9 +4,11 @@ import sys
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "meteor-source")
 settings_path = root / "src/main/java/meteordevelopment/meteorclient/pathing/BaritoneSettings.java"
 manager_path = root / "src/main/java/meteordevelopment/meteorclient/pathing/BaritonePathManager.java"
+font_path = root / "src/main/java/meteordevelopment/meteorclient/renderer/text/Font.java"
 
 settings = settings_path.read_text(encoding="utf-8")
 manager = manager_path.read_text(encoding="utf-8")
+font = font_path.read_text(encoding="utf-8")
 
 groups = {
     'settings.createGroup("Checkboxes")': 'settings.createGroup("Bật / Tắt")',
@@ -152,17 +154,18 @@ helpers = r'''
         for (String token : spaced.split("[^a-z0-9]+")) {
             if (token.isEmpty()) continue;
             String translated = VN_WORDS.get(token);
-            if (translated == null) translated = "tùy chọn";
+            if (translated == null) translated = token;
             if (out.length() > 0) out.append(' ');
             out.append(translated);
         }
-        return out.length() == 0 ? "Tùy chọn" : Character.toUpperCase(out.charAt(0)) + out.substring(1);
+        return out.length() == 0 ? id : Character.toUpperCase(out.charAt(0)) + out.substring(1);
     }
 
     private static String vnDescription(String id) {
         String known = VN_DESCRIPTIONS.get(id);
         if (known != null) return known;
-        return "Điều chỉnh " + vnName(id).toLowerCase() + " trong cách AutoMineVN tìm đường và xử lý thế giới.";
+        String original = getDescription(id);
+        return original != null ? original : "Chưa có mô tả tiếng Việt.";
     }
 
 '''
@@ -176,6 +179,35 @@ if old not in manager:
     raise SystemExit("Không tìm thấy tên Path Manager trong BaritonePathManager.java")
 manager = manager.replace(old, 'return "AutoMineVN";', 1)
 
+
+# Extend Meteor's custom font atlas with Vietnamese Unicode blocks.
+old_chars = """            STBTTPackedchar.create(128), // Latin Extended-A
+            STBTTPackedchar.create(144), // Greek and Coptic
+            STBTTPackedchar.create(256), // Cyrillic
+            STBTTPackedchar.create(1) // infinity symbol"""
+new_chars = """            STBTTPackedchar.create(128), // Latin Extended-A
+            STBTTPackedchar.create(208), // Latin Extended-B (Vietnamese ơ, ư)
+            STBTTPackedchar.create(112), // Combining Diacritical Marks
+            STBTTPackedchar.create(256), // Latin Extended Additional (Vietnamese tone letters)
+            STBTTPackedchar.create(144), // Greek and Coptic
+            STBTTPackedchar.create(256), // Cyrillic
+            STBTTPackedchar.create(1) // infinity symbol"""
+old_ranges = """        packRange.put(STBTTPackRange.create().set(height, 256, null, 128, cdata[2], (byte) 2, (byte) 2));
+        packRange.put(STBTTPackRange.create().set(height, 880, null, 144, cdata[3], (byte) 2, (byte) 2));
+        packRange.put(STBTTPackRange.create().set(height, 1024, null, 256, cdata[4], (byte) 2, (byte) 2));
+        packRange.put(STBTTPackRange.create().set(height, 8734, null, 1, cdata[5], (byte) 2, (byte) 2)); // lol"""
+new_ranges = """        packRange.put(STBTTPackRange.create().set(height, 256, null, 128, cdata[2], (byte) 2, (byte) 2));
+        packRange.put(STBTTPackRange.create().set(height, 384, null, 208, cdata[3], (byte) 2, (byte) 2));
+        packRange.put(STBTTPackRange.create().set(height, 768, null, 112, cdata[4], (byte) 2, (byte) 2));
+        packRange.put(STBTTPackRange.create().set(height, 7680, null, 256, cdata[5], (byte) 2, (byte) 2));
+        packRange.put(STBTTPackRange.create().set(height, 880, null, 144, cdata[6], (byte) 2, (byte) 2));
+        packRange.put(STBTTPackRange.create().set(height, 1024, null, 256, cdata[7], (byte) 2, (byte) 2));
+        packRange.put(STBTTPackRange.create().set(height, 8734, null, 1, cdata[8], (byte) 2, (byte) 2)); // infinity symbol"""
+if old_chars not in font or old_ranges not in font:
+    raise SystemExit("Không tìm thấy cấu trúc Font.java cần mở rộng glyph tiếng Việt")
+font = font.replace(old_chars, new_chars).replace(old_ranges, new_ranges)
+
+font_path.write_text(font, encoding="utf-8")
 settings_path.write_text(settings, encoding="utf-8")
 manager_path.write_text(manager, encoding="utf-8")
-print(f"Đã Việt hóa nhóm menu, {name_count} tên cài đặt, {desc_count} mô tả; đổi tên Path Manager thành AutoMineVN.")
+print(f"Đã Việt hóa nhóm menu, {name_count} tên cài đặt, {desc_count} mô tả; bổ sung glyph tiếng Việt cho font Meteor.")
