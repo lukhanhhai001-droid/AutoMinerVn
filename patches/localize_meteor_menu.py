@@ -251,7 +251,23 @@ public final class Vietnamese {
         Map.entry("Clear", "Xóa hết"),
         Map.entry("Name", "Tên"),
         Map.entry("Description", "Mô tả"),
-        Map.entry("Search...", "Tìm kiếm...")
+        Map.entry("Search...", "Tìm kiếm..."),
+        // Giữ nguyên chữ viết tắt/tên kỹ thuật; thêm giải thích thay vì làm mất ký tự.
+        Map.entry("ESP", "ESP (Hiển thị thực thể)"),
+        Map.entry("HUD", "HUD (Giao diện trên màn hình)"),
+        Map.entry("PvP", "PvP (Đấu người chơi)"),
+        Map.entry("TNT", "TNT (Thuốc nổ)"),
+        Map.entry("XP", "XP (Kinh nghiệm)"),
+        Map.entry("FPS", "FPS (Khung hình/giây)"),
+        Map.entry("CPS", "CPS (Số lần nhấp/giây)"),
+        Map.entry("TPS", "TPS (Tick/giây)"),
+        Map.entry("GUI", "GUI (Giao diện)"),
+        Map.entry("API", "API"),
+        Map.entry("NBT", "NBT (Dữ liệu khối/vật phẩm)"),
+        Map.entry("RGB", "RGB (Mã màu)"),
+        Map.entry("XYZ", "Tọa độ XYZ"),
+        Map.entry("URL", "Địa chỉ URL"),
+        Map.entry("UUID", "Mã UUID")
     );
 
     private static final Map<String, String> WORDS = Map.ofEntries(
@@ -398,7 +414,10 @@ public final class Vietnamese {
         StringBuilder out = new StringBuilder();
         for (String word : words) {
             if (word.isEmpty()) continue;
-            String translated = WORDS.get(word);
+            // Không tách/chuyển đổi chữ viết tắt hoặc mã kỹ thuật viết hoa.
+            String translated = EXACT.get(word);
+            if (translated == null && word.matches("[A-Z0-9]{2,}")) translated = word;
+            if (translated == null) translated = WORDS.get(word);
             if (translated == null) translated = word;
             if (out.length() > 0) out.append(' ');
             out.append(translated);
