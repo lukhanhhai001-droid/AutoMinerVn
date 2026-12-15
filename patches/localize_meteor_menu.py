@@ -425,8 +425,10 @@ patch_file(
 
 patch_file(
     "src/main/java/meteordevelopment/meteorclient/systems/modules/Module.java",
-    "this.title = Utils.nameToTitle(name);\\n        this.description = description;",
-    "this.title = meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(Utils.nameToTitle(name));\\n        this.description = meteordevelopment.meteorclient.utils.misc.Vietnamese.translateDescription(description);",
+    """this.title = Utils.nameToTitle(name);
+        this.description = description;""",
+    """this.title = meteordevelopment.meteorclient.utils.misc.Vietnamese.translate(Utils.nameToTitle(name));
+        this.description = meteordevelopment.meteorclient.utils.misc.Vietnamese.translateDescription(description);""",
     "tên và mô tả toàn bộ module"
 )
 patch_file(
